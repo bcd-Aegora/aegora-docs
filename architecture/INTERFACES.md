@@ -8,7 +8,8 @@
 | DB schema | backend | backend only | versioned SQL/ORM migrations |
 | Solidity | contracts | backend / frontend | tagged ABI + network addresses; never import source by path across repos |
 | x402 V2 | backend payment adapter | paid API service | x402 V2 library and documented wire format |
-| Aegora policy decisions | backend governance | payments/approvals | structured ALLOW/REVIEW/BLOCK and reason codes |
+| Aegora policy decisions | backend governance | payments/approvals | structured ALLOW/REVIEW/BLOCK and reason codes ([NAMING.md](NAMING.md)) |
+| Solidity surface | contracts | backend / frontend | `AegoraRegistry` + `AegoraPaymentManager` ABIs/manifests ([ADR-0010](../adr/0010-controlled-signer-payment-enforcement.md)) |
 | Product acceptance | docs PRD | all repos | issue criteria and linked release plan |
 
 ## Backend service boundaries

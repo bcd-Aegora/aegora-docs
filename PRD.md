@@ -158,6 +158,7 @@ Output:
 - policy version;
 - timestamp.
 
+Canonical decision vocabulary is `ALLOW` / `REVIEW` / `BLOCK` ([ADR-0009](adr/0009-decision-vocabulary-allow-review-block.md), [NAMING.md](architecture/NAMING.md)).  
 Example reason codes:
 - `AGENT_INACTIVE`
 - `POLICY_EXPIRED`

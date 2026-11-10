@@ -100,13 +100,13 @@ Ephemeral coordination only:
 - justified caches.
 
 ### Blockchain
-Compact verification-relevant evidence:
-- provider/identity references;
-- policy commitments/revocations;
-- receipt/evidence anchors;
-- transaction events/references.
+Compact verification-relevant evidence and governed settlement:
+- `AegoraRegistry` — agent/provider/policy references, status, commitments;
+- `AegoraPaymentManager` — bound payment authorizations and settlement gate;
+- receipt/evidence anchors and transaction events/references.
 
-Never store sensitive prompts, full service responses or PII on-chain.
+Never store sensitive prompts, full service responses or PII on-chain.  
+Canonical names: [NAMING.md](NAMING.md). Enforcement model: [ADR-0010](../adr/0010-controlled-signer-payment-enforcement.md).
 
 ## Why not microservices
 

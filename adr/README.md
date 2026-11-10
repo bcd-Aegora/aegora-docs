@@ -22,3 +22,12 @@ Create an ADR for changes to:
 - queue/event model.
 
 Do not create ADRs for trivial library changes.
+
+## Index (selected)
+
+| ADR | Topic |
+|---|---|
+| [0009](0009-decision-vocabulary-allow-review-block.md) | Decision vocabulary `ALLOW` / `REVIEW` / `BLOCK` |
+| [0010](0010-controlled-signer-payment-enforcement.md) | Controlled signer + `AegoraPaymentManager` |
+
+Team-wide string vocabulary: [`architecture/NAMING.md`](../architecture/NAMING.md).
