@@ -50,3 +50,4 @@
 - [x] Human approvals for REVIEW (approve/reject/expiry)
 - [x] A-07 test harness (rejected auth + concurrent idempotent preflight)
 - [x] A-08 FE contract handoff (OpenAPI export + generated TS types)
+- [x] R2 M1 payments scaffold (transaction ledger + stub settle; see `R2_PAYMENTS_SCAFFOLD.md`)
