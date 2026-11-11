@@ -48,3 +48,5 @@
 - [x] A-04 pure policy evaluator
 - [x] A-05/A-06 preflight + decision persistence
 - [x] Human approvals for REVIEW (approve/reject/expiry)
+- [x] A-07 test harness (rejected auth + concurrent idempotent preflight)
+- [x] A-08 FE contract handoff (OpenAPI export + generated TS types)
