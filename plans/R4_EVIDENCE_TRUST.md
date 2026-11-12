@@ -1,0 +1,35 @@
+# R4 Evidence and Trust
+
+**Status:** M1 done · M2–M4 next  
+**Objective:** Persist settlement receipts, wire real provider trust, and expose an audit timeline so demo evidence is not FE mock-only (PRD F11–F13).
+
+## M1 — Off-chain receipt ledger
+
+- [x] `receipts` table keyed by `payment_request_id` / `transaction_id`
+- [x] Deterministic `receiptHash` from canonical evidence fields (request fingerprint, policy, settlement, amounts)
+- [x] Create receipt when settle reaches `SETTLED` (idempotent on payment request)
+- [x] `GET /v1/receipts/:id` and `GET /v1/receipts/by-payment-request/:paymentRequestId` (`payments:read`)
+- [x] Unit + payments settle coverage; OpenAPI export + FE sync
+
+## M2 — Evidence anchor (honest modes)
+
+- [ ] `EvidenceAnchorPort` with `inprocess` (local mark) and optional `rpc` (`AegoraRegistry.anchorEvidence`)
+- [ ] Persist `anchorStatus` / `anchorReference` on receipt; never claim on-chain without rpc mode
+- [ ] Fail-closed: missing registry config → leave unanchored, do not invent tx hashes
+
+## M3 — Provider trust + metrics
+
+- [ ] Replace preflight `StubTrustAdapter` with catalog-backed trust (`providers.verified` + status)
+- [ ] Record basic service settlement metrics (success/fail counts) for reliability views
+- [ ] Keep fail-closed: unknown provider → unverified
+
+## M4 — Audit timeline API + FE
+
+- [ ] `GET /v1/audit/timeline/:paymentRequestId` reconstructing request → preflight → approval → payment → receipt
+- [ ] FE Trust / transaction detail consumes live receipts + timeline (retire illustrative-only anchors where live data exists)
+
+## Honesty
+
+- A receipt hash is off-chain evidence until an anchor mode records a real registry call.
+- `PAYMENT_ADAPTER=stub` settlement references are not chain payments.
+- Provider `verified` is workspace catalog state, not an external KYC claim.

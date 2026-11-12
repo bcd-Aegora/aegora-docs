@@ -1,6 +1,6 @@
 # R3 Risk Controls
 
-**Status:** M1 done · M2 budget reservation done  
+**Status:** M1–M4 done (risk snapshot, budget holds, incidents / repeated failures)  
 **Objective:** Real duplicate/replay + velocity + spend windows so policy `BLOCK` reasons are not stubbed away.
 
 ## M1 — Risk snapshot from ledger
@@ -21,16 +21,26 @@
 - [x] Risk `spentToday` includes OPEN holds + SETTLED amounts
 - [x] Settle `commit` / failed settle `release`; approval reject `release`
 
+## M3 — Monthly parity + demo copy
+
+- [x] `tryReserve` also enforces optional `monthlyBudgetBaseUnits` under the same agent lock
+- [x] Risk `spentMonth` includes OPEN holds in the UTC month
+- [x] FE live preflight copy: how to demo duplicate/replay; budget BLOCK notices
+
+## M4 — Repeated failures + incident state
+
+- [x] `REPEATED_FAILURES` when ≥3 FAILED settlements in the last hour for the agent
+- [x] `risk_incidents` table + `INCIDENT_ACTIVE` BLOCK (agent-scoped or workspace-wide)
+- [x] API: `GET/POST /v1/risk/incidents`, `POST /v1/risk/incidents/:id/clear` (policies:read / policies:write)
+- [x] FE reason copy + preflight BLOCK notices
+
 ## Later
 
 - [x] Release holds when approvals expire (materialize expiry path)
-- [ ] Monthly budget reservation parity
-- [ ] Repeated-failure / incident state
 - [ ] Redis short-lived velocity cache (Postgres remains authoritative per ADR-0004)
-- [ ] Demo criteria: one duplicate/replay rejected visibly in FE (live: Try same intent twice)
 
 ## Honesty
 
 - Idempotency key reuse with the **same** body remains a successful replay of the stored decision (not a risk BLOCK).
 - Same fingerprint with a **new** idempotency key is treated as duplicate/replay and should `BLOCK`.
-- Daily budget reservation is authoritative for concurrency; monthly spend is still SETTLED-only until reserved the same way.
+- Daily and monthly budget checks both use OPEN holds + SETTLED amounts under one agent advisory lock.
