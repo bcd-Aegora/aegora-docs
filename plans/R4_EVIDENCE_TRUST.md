@@ -1,6 +1,6 @@
 # R4 Evidence and Trust
 
-**Status:** M1–M3 done · M4 next  
+**Status:** M1–M4 done  
 **Objective:** Persist settlement receipts, wire real provider trust, and expose an audit timeline so demo evidence is not FE mock-only (PRD F11–F13).
 
 ## M1 — Off-chain receipt ledger
@@ -27,8 +27,9 @@
 
 ## M4 — Audit timeline API + FE
 
-- [ ] `GET /v1/audit/timeline/:paymentRequestId` reconstructing request → preflight → approval → payment → receipt
-- [ ] FE Trust / transaction detail consumes live receipts + timeline (retire illustrative-only anchors where live data exists)
+- [x] `GET /v1/audit/timeline/:paymentRequestId` reconstructing request → preflight → approval → payment → receipt
+- [x] `GET /v1/receipts` workspace list for evidence views
+- [x] FE Trust / transaction detail consumes live receipts (retire illustrative-only anchors where live data exists)
 
 ## Honesty
 
