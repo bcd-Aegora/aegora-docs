@@ -1,6 +1,7 @@
 # R2 Payments Scaffold
 
-**Status:** M1 done · M2 complete · FE catalog + settle/list wiring in progress  
+**Status:** M1 done · M2 complete · FE catalog + settle/list + decision join done  
+
 **Objective:** Transaction ledger + fail-closed settle API before real x402 settlement.
 
 ## M1 done
