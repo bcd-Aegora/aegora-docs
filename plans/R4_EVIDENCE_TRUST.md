@@ -1,6 +1,6 @@
 # R4 Evidence and Trust
 
-**Status:** M1–M2 done · M3–M4 next  
+**Status:** M1–M3 done · M4 next  
 **Objective:** Persist settlement receipts, wire real provider trust, and expose an audit timeline so demo evidence is not FE mock-only (PRD F11–F13).
 
 ## M1 — Off-chain receipt ledger
@@ -20,9 +20,10 @@
 
 ## M3 — Provider trust + metrics
 
-- [ ] Replace preflight `StubTrustAdapter` with catalog-backed trust (`providers.verified` + status)
-- [ ] Record basic service settlement metrics (success/fail counts) for reliability views
-- [ ] Keep fail-closed: unknown provider → unverified
+- [x] Replace preflight `StubTrustAdapter` with catalog-backed trust (`providers.verified` + status)
+- [x] Record basic service settlement metrics (success/fail counts) for reliability views
+- [x] Keep fail-closed: unknown provider → unverified
+- [x] `GET /v1/services` includes `settledCount` / `failedCount` / `lastOutcomeAt`
 
 ## M4 — Audit timeline API + FE
 
