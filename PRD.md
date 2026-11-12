@@ -65,23 +65,50 @@ Do not add these until the core flow is stable:
 
 ## 5. Actors
 
-### Workspace Owner / Finance Admin
-Creates agents, sets budgets/policies, approves high-risk requests, pauses/revokes agents and monitors exposure.
+### Workspace members (`WorkspaceRole`)
 
-### Developer / Agent Operator
-Integrates an agent through Aegora's SDK/gateway and consumes decision/error codes.
+Human access inside a workspace is granted through `workspace_memberships.role`. V1 uses exactly these four values:
 
-### Security / Risk Reviewer
-Investigates unusual spend, policy versions, risk events and transaction evidence.
+| `WorkspaceRole` | Persona | Responsibility |
+| --- | --- | --- |
+| `OWNER` | Workspace Owner | Creates agents, associates wallets, sets policies/budgets, pauses/revokes agents, monitors exposure; full workspace authority |
+| `ADMIN` | Finance Admin | Sets budgets/policies, approves high-risk requests, monitors exposure within the workspace (not platform ops) |
+| `DEVELOPER` | Developer / Agent Operator | Integrates an agent through Aegora's SDK/gateway and consumes decision/error codes |
+| `REVIEWER` | Security / Risk Reviewer | Investigates unusual spend, policy versions, risk events and transaction evidence |
+
+`ADMIN` is a **workspace** finance/admin role. It is not Platform Admin.
+
+### Matrix A permission map (V1)
+
+Server-side RBAC uses these permissions on `workspace_memberships.role`:
+
+| Permission | OWNER | ADMIN | DEVELOPER | REVIEWER |
+| --- | --- | --- | --- | --- |
+| `agents:read` | yes | yes | yes | yes |
+| `agents:write` | yes | no | no | no |
+| `agents:lifecycle` | yes | no | no | no |
+| `policies:read` | yes | yes | yes | yes |
+| `policies:write` | yes | yes | no | no |
+| `preflight:run` | yes | yes | yes | no |
+| `approvals:read` | yes | yes | no | yes |
+| `approvals:decide` | yes | yes | no | no |
+
+- `agents:write` — create/update agent metadata
+- `agents:lifecycle` — pause/resume/revoke
+- Missing membership → `WORKSPACE_ACCESS_DENIED`; membership without permission → `WORKSPACE_ROLE_DENIED`
+
+### Non-membership actors
+
+These actors are part of the product model but are **not** `WorkspaceRole` values:
 
 ### Service Provider
-Registers a service/payment destination and views verified usage.
+Registers a service/payment destination and views verified usage. Modeled as a provider/account relationship, not a workspace membership role.
 
 ### Platform Admin
-Handles operational controls, provider verification, incidents and emergency actions.
+Handles operational controls, provider verification, incidents and emergency actions. Platform-scoped; introduce a separate ops authorization model when needed.
 
 ### AI Agent
-Automated actor requesting paid services.
+Automated actor requesting paid services. Runtime agent identity (for example agent id + credentials), not a human membership role.
 
 ## 6. Flagship flow
 
@@ -113,10 +140,11 @@ Automated actor requesting paid services.
 ## 7. Requirements
 
 ### F01 Authentication and workspace authorization — P0
-- authenticated user is scoped to workspace;
-- server enforces role permissions;
+- authenticated user is scoped to workspace (Bearer/OIDC identity + `X-Workspace-Id`);
+- server enforces Matrix A `WorkspaceRole` permissions (`OWNER`, `ADMIN`, `DEVELOPER`, `REVIEWER`) — see §5;
 - cross-workspace access is rejected;
-- frontend role state is never treated as authoritative.
+- frontend role state is never treated as authoritative;
+- Service Provider, Platform Admin and AI Agent are authorized outside `WorkspaceRole` (see §5).
 
 ### F02 Agent management — P0 — Role A
 - create/list/get/update;
@@ -158,6 +186,7 @@ Output:
 - policy version;
 - timestamp.
 
+Canonical decision vocabulary is `ALLOW` / `REVIEW` / `BLOCK` ([ADR-0009](adr/0009-decision-vocabulary-allow-review-block.md), [NAMING.md](architecture/NAMING.md)).  
 Example reason codes:
 - `AGENT_INACTIVE`
 - `POLICY_EXPIRED`

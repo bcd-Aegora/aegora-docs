@@ -8,13 +8,14 @@ This is the **canonical source of truth** shared by the five Aegora repositories
 
 1. [Product requirements](PRD.md)
 2. [System architecture](architecture/ARCHITECTURE.md)
-3. [Interface ownership](architecture/INTERFACES.md)
-4. [Agent/commerce protocols](architecture/AI_PROTOCOL_STACK.md)
-5. [Architecture decisions](adr/README.md)
-6. [Team engineering workflow](engineering/DEVELOPMENT_WORKFLOW.md)
-7. [AI-assisted engineering](engineering/AI_ENGINEERING_HARNESS.md)
-8. [Role A plan](plans/ROLE_A_FIRST_SPRINT.md)
-9. [Deployment strategy](engineering/CLOUD_READINESS.md)
+3. [Canonical naming](architecture/NAMING.md)
+4. [Interface ownership](architecture/INTERFACES.md)
+5. [Agent/commerce protocols](architecture/AI_PROTOCOL_STACK.md)
+6. [Architecture decisions](adr/README.md)
+7. [Team engineering workflow](engineering/DEVELOPMENT_WORKFLOW.md)
+8. [AI-assisted engineering](engineering/AI_ENGINEERING_HARNESS.md)
+9. [Role A plan](plans/ROLE_A_FIRST_SPRINT.md)
+10. [Deployment strategy](engineering/CLOUD_READINESS.md)
 
 ## Repo ownership
 

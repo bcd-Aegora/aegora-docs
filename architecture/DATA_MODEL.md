@@ -19,6 +19,19 @@
 - `risk_events`
 - `audit_events`
 
+## Workspace roles
+
+`workspace_memberships.role` uses the Prisma enum `WorkspaceRole`:
+
+- `OWNER` — Workspace Owner
+- `ADMIN` — Finance Admin (workspace-scoped; not Platform Admin)
+- `DEVELOPER` — Developer / Agent Operator
+- `REVIEWER` — Security / Risk Reviewer
+
+Canonical persona mapping, Matrix A permission table, and non-membership actors (Service Provider, Platform Admin, AI Agent) live in `PRD.md` §5. Do not add those three as `WorkspaceRole` values.
+
+Authorization is checked in application services via `WorkspaceAccess.assertCan(subject, workspaceId, permission)` after Bearer/OIDC identity verification.
+
 ## Policy versioning
 
 A change creates a new policy version.
