@@ -28,6 +28,7 @@
 - [x] FE live service catalog (list + pause/resume)
 - [x] `GET /v1/payments/transactions` workspace list
 - [x] FE preflight live settle (ALLOW / approved REVIEW) + Payments page live ledger
+- [x] Transaction responses include joined decision / reasonCodes / policyVersion / approvalId
 
 ## Honesty
 
