@@ -1,6 +1,6 @@
 # R4 Evidence and Trust
 
-**Status:** M1 done · M2–M4 next  
+**Status:** M1–M2 done · M3–M4 next  
 **Objective:** Persist settlement receipts, wire real provider trust, and expose an audit timeline so demo evidence is not FE mock-only (PRD F11–F13).
 
 ## M1 — Off-chain receipt ledger
@@ -13,9 +13,10 @@
 
 ## M2 — Evidence anchor (honest modes)
 
-- [ ] `EvidenceAnchorPort` with `inprocess` (local mark) and optional `rpc` (`AegoraRegistry.anchorEvidence`)
-- [ ] Persist `anchorStatus` / `anchorReference` on receipt; never claim on-chain without rpc mode
-- [ ] Fail-closed: missing registry config → leave unanchored, do not invent tx hashes
+- [x] `EvidenceAnchorPort` with `inprocess` (local mark) and optional `rpc` (`AegoraRegistry.anchorEvidence`)
+- [x] Persist `anchorStatus` / `anchorReference` on receipt; never claim on-chain without rpc mode
+- [x] Fail-closed: missing registry config → leave unanchored, do not invent tx hashes
+- [x] `EVIDENCE_ANCHOR_MODE=inprocess|rpc|off` (default inprocess); settle does not fail on anchor failure
 
 ## M3 — Provider trust + metrics
 
@@ -30,6 +31,8 @@
 
 ## Honesty
 
-- A receipt hash is off-chain evidence until an anchor mode records a real registry call.
+- A receipt hash is off-chain evidence until an anchor mode records a mark or registry call.
+- `EVIDENCE_ANCHOR_MODE=inprocess` stores `inprocess:<hash>` — not a chain transaction.
+- `EVIDENCE_ANCHOR_MODE=rpc` without registry/RPC config leaves `UNANCHORED` (no invented tx hash).
 - `PAYMENT_ADAPTER=stub` settlement references are not chain payments.
 - Provider `verified` is workspace catalog state, not an external KYC claim.
