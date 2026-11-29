@@ -37,6 +37,8 @@
 ## Later
 
 - [x] Release holds when approvals expire (materialize expiry path)
+- [x] Material amount (≥20% vs related prior, same agent+provider, 24h) → `REVIEW` + `MATERIAL_AMOUNT_CHANGE`
+- [x] Material recipient (catalog `payTo` snapshot differs) → `BLOCK` + `MATERIAL_RECIPIENT_CHANGE`
 - [ ] Redis short-lived velocity cache (Postgres remains authoritative per ADR-0004)
 
 ## Honesty
