@@ -88,12 +88,16 @@ Cons:
 
 ## Implementation progress
 
-Phase 1 (agent lifecycle) is in `aegora-backend`:
+Phase 1–2 are in `aegora-backend`:
 
 - `chain_sync_jobs` outbox + BullMQ `chain-sync` worker
 - Agent create → `REGISTER_AGENT`; pause / resume / revoke → `SET_AGENT_STATUS`
+- Policy publish → `PUBLISH_POLICY` (`setAgentHardLimit`, `anchorPolicy`, optional `setPolicyExpiry`)
+- Service register → `REGISTER_PROVIDER`; pause / resume → `SET_PROVIDER_STATUS` (Active only when service active, provider active, and verified)
+- `ChainPort.setProviderPayTo` exists for future payTo edits (console still freezes payTo after create)
+- Provider Registry id remains the service `externalKey` (same as settlement); workspace-scoped IDs still deferred
 - `CHAIN_ADAPTER=disabled` marks jobs `SKIPPED` (stub demos do not need Registry writes)
-- Not yet: same DB transaction as the agent row, policy/provider sync, `setProviderPayTo`, workspace-scoped provider IDs, separate registrar key, settlement “sync pending” refusal
+- Not yet: same DB transaction as the domain row, workspace-scoped provider IDs, separate registrar key, settlement “sync pending” refusal, PENDING sweeper
 
 ## Consequences
 
