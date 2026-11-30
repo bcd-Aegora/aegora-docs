@@ -1,6 +1,6 @@
 # R3 Risk Controls
 
-**Status:** M1–M4 done (risk snapshot, budget holds, incidents / repeated failures); M5 in review  
+**Status:** M1–M5 done (risk snapshot, budget holds, incidents / repeated failures, settlement rechecks / repeat purchases)  
 **Objective:** Real duplicate/replay + velocity + spend windows so policy `BLOCK` reasons are not stubbed away.
 
 ## M1 — Risk snapshot from ledger
@@ -36,15 +36,15 @@
 
 ## M5 — Settlement rechecks and repeat purchases
 
-In review: `aegora-backend` pull requests 11 and 12, to be merged together. Frontend order ID support follows them.
+Merged: `aegora-backend` pull requests 11 and 13 (13 replaces the closed 12) and `aegora-frontend` pull request 27 (order ID in the developer console). Not tested against a live chain or a real x402 facilitator.
 
 ### Settlement rechecks
 
-- [ ] Before paying, require an `ACTIVE` agent, no active incident, and the same policy version inside its active window
-- [ ] Decision freshness: `ALLOW` can be settled for 15 minutes after preflight; an approved `REVIEW` for 60 minutes after the approval decision
-- [ ] Refuse when the provider's `payTo` differs from the preflight snapshot (not compared when preflight resolved none)
-- [ ] Failures return 409: `APPROVAL_EXPIRED` for a stale review, otherwise `PAYMENT_SETTLEMENT_DENIED`
-- [ ] Material-change baseline comes only from `ALLOW` or approved requests, including an identical one
+- [x] Before paying, require an `ACTIVE` agent, no active incident, and the same policy version inside its active window
+- [x] Decision freshness: `ALLOW` can be settled for 15 minutes after preflight; an approved `REVIEW` for 60 minutes after the approval decision
+- [x] Refuse when the provider's `payTo` differs from the preflight snapshot (not compared when preflight resolved none)
+- [x] Failures return 409: `APPROVAL_EXPIRED` for a stale review, otherwise `PAYMENT_SETTLEMENT_DENIED`
+- [x] Material-change baseline comes only from `ALLOW` or approved requests, including an identical one
 
 ### Repeat purchases
 
@@ -55,11 +55,12 @@ An optional `orderId` identifies the purchase. The same agent, provider and `ord
 | Blocked, rejected, expired or failed | No |
 | Not yet paid | While it can still be paid under the current policy version |
 | Paid or outcome unknown, with `orderId` | Always |
-| Paid or outcome unknown, without `orderId` | For 24 hours |
+| Paid or outcome unknown, without `orderId` | For 24 hours after preflight |
 
-- [ ] Repeat and velocity checks run again under the per-agent advisory lock that reserves budget, so simultaneous requests cannot all pass
-- [ ] Reusing an idempotency key for a different request is rejected inside that lock
-- [ ] Migration `20261130100000_add_repeat_request_identity`
+- [x] Repeat and velocity checks run again under the per-agent advisory lock that reserves budget, so simultaneous requests cannot all pass
+- [x] Reusing an idempotency key for a different request is rejected inside that lock
+- [x] x402: a failed settle call, or an unsuccessful reply carrying a transaction, is `UNCERTAIN` rather than `FAILED`, so it cannot free a repeat
+- [x] Migration `20261130100000_add_repeat_request_identity` (run `npx prisma migrate deploy`)
 
 ### Known limits
 
@@ -67,6 +68,8 @@ An optional `orderId` identifies the purchase. The same agent, provider and `ord
 - A payment started just before the 15 minute limit could overlap with a new preflight for the same order.
 - If saving a preflight fails, its reservation can block that order for up to 15 minutes. A retry with the same idempotency key still works.
 - A denied settlement keeps its budget reserved.
+- If settlement stops after the transaction is recorded, it stays `SUBMITTED` and keeps blocking that order. Nothing reconciles `SUBMITTED` or `UNCERTAIN` transactions.
+- A policy version published while a settlement is in flight, before its transaction is recorded, could let a repeat through.
 - A short window remains between the settlement check and the payment; provider verification is not rechecked.
 
 ## Later
@@ -79,5 +82,5 @@ An optional `orderId` identifies the purchase. The same agent, provider and `ord
 ## Honesty
 
 - Idempotency key reuse with the **same** body remains a successful replay of the stored decision (not a risk BLOCK).
-- A **new** idempotency key does not make a purchase new. Whether it is a duplicate follows the M5 table (before M5 merges: any identical fingerprint is blocked).
+- A **new** idempotency key does not make a purchase new. Whether it is a duplicate follows the M5 table.
 - Daily and monthly budget checks both use OPEN holds + SETTLED amounts under one agent advisory lock.
