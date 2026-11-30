@@ -111,10 +111,17 @@ The test plan of `aegora-frontend` pull request 26 was run on 2026-11-30 in a br
 | Approval detail footer stays reachable | Failed; fix in `aegora-frontend` pull request 28 |
 | New agent shows wallet metadata; detail shows address and custody | Passed |
 | Catalog register and pause hidden from the Reviewer role; pause explains its effect | Passed. Resume and the other roles were not checked |
-| Overview shows today's Allow / Review / Block mix | Partly. It counts only requests that reached the payment ledger, so blocked and unpaid requests are missing and Block shows 0 |
+| Overview shows today's Allow / Review / Block mix | Partly: it counted only requests that reached the payment ledger, so Block showed 0. Fix below |
 | `npm test` | Passed (485) |
 
-Showing every decision on the overview needs an API that lists payment requests. There is none yet.
+### Overview count fix
+
+`aegora-backend` pull request 17 adds `GET /v1/preflight/decision-counts?day=YYYY-MM-DD` (`payments:read`), and `aegora-frontend` pull request 29 shows its result.
+
+- Every stored decision on that UTC day is counted, including blocked and unpaid requests.
+- If the counts do not load, the figure shows a dash and a notice.
+- Rechecked in the browser on 2026-11-30 against the pull request branches: the figure matched the API for the Owner and Reviewer roles. Sample-data mode was not checked.
+- The activity chart still plots only requests that reached the payment ledger, and says so.
 
 ## Later
 
