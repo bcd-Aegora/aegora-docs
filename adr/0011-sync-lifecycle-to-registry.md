@@ -1,6 +1,6 @@
 # ADR-0011: Sync agent, provider and policy changes to AegoraRegistry
 
-- Status: Proposed
+- Status: Accepted (phased implementation)
 - Date: 2026-11-30
 - Decision owners: Aegora team
 
@@ -85,6 +85,15 @@ Cons:
 
 - The on-chain status check does not reflect pause or revoke, so documentation and demos must not claim that it does
 - `rpc` mode stays usable only after manual steps
+
+## Implementation progress
+
+Phase 1 (agent lifecycle) is in `aegora-backend`:
+
+- `chain_sync_jobs` outbox + BullMQ `chain-sync` worker
+- Agent create → `REGISTER_AGENT`; pause / resume / revoke → `SET_AGENT_STATUS`
+- `CHAIN_ADAPTER=disabled` marks jobs `SKIPPED` (stub demos do not need Registry writes)
+- Not yet: same DB transaction as the agent row, policy/provider sync, `setProviderPayTo`, workspace-scoped provider IDs, separate registrar key, settlement “sync pending” refusal
 
 ## Consequences
 

@@ -98,7 +98,7 @@ Tested on a local Hardhat chain for vault mode. Not tested on a public testnet o
 - A transaction stuck in `CREATED` is not handled.
 - Reconcile reads the latest block and does not wait for finality.
 - A reconciled payment counts against the spend window of the original attempt.
-- Pause, revoke and new policy versions are not written to the on-chain registry. ADR-0011 proposes how to do it.
+- Pause, revoke and agent create now enqueue Registry sync jobs (ADR-0011 phase 1). Policy and provider sync are still manual via `chain:setup` until later phases.
 
 ## Console checks
 
