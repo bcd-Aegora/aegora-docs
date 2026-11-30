@@ -29,5 +29,6 @@ Do not create ADRs for trivial library changes.
 |---|---|
 | [0009](0009-decision-vocabulary-allow-review-block.md) | Decision vocabulary `ALLOW` / `REVIEW` / `BLOCK` |
 | [0010](0010-controlled-signer-payment-enforcement.md) | Controlled signer + `AegoraPaymentManager` |
+| [0011](0011-sync-lifecycle-to-registry.md) | Sync lifecycle changes to `AegoraRegistry` (Proposed) |
 
 Team-wide string vocabulary: [`architecture/NAMING.md`](../architecture/NAMING.md).
