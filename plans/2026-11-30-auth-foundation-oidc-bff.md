@@ -144,7 +144,7 @@
 
 - [ ] **Step 3: `GET /auth/callback`** — validate state vs transit cookie; POST token endpoint (`grant_type=authorization_code`); set AT/RT/meta; clear transit; redirect `safeNextPath(next)`.
 
-- [ ] **Step 4: `POST` or `GET /auth/logout`** — clear OIDC cookies; if `OIDC_END_SESSION_URL` set, redirect there with `post_logout_redirect_uri` back to `/login?signedOut=1`; else redirect login.
+- [ ] **Step 4: `POST` or `GET /auth/logout`** — clear OIDC cookies; if `OIDC_END_SESSION_URL` set, redirect there (`returnTo` for Auth0 `/v2/logout`, else `post_logout_redirect_uri`) back to `/login?signedOut=1`; console Sign out must use this route so IdP SSO ends.
 
 - [ ] **Step 5: Typecheck.** Manual smoke against a real IdP is optional later; unit-test pure helpers thoroughly.
 
