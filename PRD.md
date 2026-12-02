@@ -92,10 +92,24 @@ Server-side RBAC uses these permissions on `workspace_memberships.role`:
 | `preflight:run` | yes | yes | yes | no |
 | `approvals:read` | yes | yes | no | yes |
 | `approvals:decide` | yes | yes | no | no |
+| `payments:read` | yes | yes | yes | yes |
+| `payments:execute` | yes | yes | yes | no |
+| `providers:read` | yes | yes | yes | yes |
+| `providers:write` | yes | yes | yes | no |
+| `members:read` | yes | yes | yes | yes |
+| `members:write` | yes | no | no | no |
 
 - `agents:write` — create/update agent metadata
 - `agents:lifecycle` — pause/resume/revoke
+- `payments:read` — see payment requests, transactions, and receipts
+- `payments:execute` — settle allowed payments
+- `providers:read` — see providers and paid services
+- `providers:write` — register or update providers and services
+- `members:read` — list workspace memberships (any member)
+- `members:write` — add, change role, or remove members (OWNER only)
 - Missing membership → `WORKSPACE_ACCESS_DENIED`; membership without permission → `WORKSPACE_ROLE_DENIED`
+
+This table is the source of truth for Matrix A. Backend `workspace-permissions.ts` and the frontend UX mirror must match it.
 
 ### Non-membership actors
 

@@ -2,6 +2,8 @@
 
 This repository is the canonical product and engineering source of truth. Prefer updating PRD, ADRs, and architecture docs here instead of inventing conflicting copies in other repos.
 
+Human console auth: [ADR-0012](adr/0012-authentication-model.md) (portable OIDC + dual local demo UI; no in-house IdP). Local Auth0 smoke: [engineering/AUTH0_LOCAL_OIDC.md](engineering/AUTH0_LOCAL_OIDC.md).
+
 ## Explain after coding
 
 Whenever you finish writing or changing code (or project structure/docs that affect how the system works), end with a short teaching-style recap the user can reuse in interviews or reviews:

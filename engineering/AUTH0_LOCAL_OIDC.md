@@ -1,66 +1,230 @@
-# Auth0 local OIDC (console + API)
+# Local Auth0 OIDC for Aegora console
 
-Wire Auth0 to the portable OIDC BFF ([ADR-0012](../adr/0012-authentication-model.md), [foundation spec](../specs/2026-11-30-auth-foundation-oidc-bff-design.md)).
+**Product decision (2026-12-01):** keep **portable OIDC** for real identity and the **cinematic local UI** for demo/craft via `AEGORA_FORCE_DEMO` ([ADR-0012](../adr/0012-authentication-model.md)). Do not build an in-house human IdP.
 
-When the four `OIDC_*` vars are set on the frontend, **demo login is disabled**. The API must verify Auth0 access tokens (`JWT_ISSUER` + `JWT_AUDIENCE`), and your Auth0 `sub` needs a `workspace_memberships` row.
+Portable OIDC (discovery + PKCE) against Auth0 for local smoke. Demo HMAC login remains available when `OIDC_*` is unset, or when non-production `AEGORA_FORCE_DEMO=1` keeps OIDC credentials configured but shows the cinematic `/login` + `/signup` UI.
 
-## 1. Auth0 dashboard
+## Why OIDC is not the same as the local UI
 
-1. Create a free Auth0 tenant (or use an existing one).
-2. **Applications → Create Application**
-   - Name: `Aegora console`
-   - Type: **Regular Web Application** (server-side client secret + PKCE)
-3. Application settings:
-   - **Allowed Callback URLs:** `http://localhost:3000/auth/callback`
-   - **Allowed Logout URLs:** `http://localhost:3000/login?signedOut=1`
-   - **Allowed Web Origins:** `http://localhost:3000`
-   - Grant types: Authorization Code (and Refresh Token if offered)
-4. **APIs → Create API**
-   - Name: `Aegora API`
-   - Identifier (audience): `aegora-api` — must match backend `JWT_AUDIENCE`
-   - Signing: RS256
-5. Under the application’s **APIs** (or API → Machine to Machine / Authorized Applications), authorize **Aegora console** to call **Aegora API** (scopes can stay empty for smoke).
-6. Copy:
-   - Domain → issuer base `https://YOUR_TENANT.auth0.com/` (include trailing slash)
-   - Client ID
-   - Client Secret
+| | Local demo UI | Auth0 OIDC |
+|---|---|---|
+| What you type | Email/password on Aegora pages | Auth0 Universal Login (or social) |
+| Are credentials real? | No — matching demo shape mints a signed cookie | Yes — Auth0 verifies the user |
+| Password hashing | Not performed by Aegora | Done by the IdP (not in our repo — by design) |
+| API auth | `Bearer dev:<subject>` (non-prod only) | Real access token, **JWKS**-verified |
+| Members / invites | Useful for Matrix A UI only | Binds `sub` / email to `workspace_memberships` |
+| Production | Refused | Required (ADR-0012) |
 
-## 2. Frontend `.env.local` (`aegora-frontend`)
+The pages look similar on purpose. The **security and identity model** are different. Production console login must be OIDC; the local form is for craft and Matrix A demos.
 
-```bash
-NEXT_PUBLIC_API_BASE_URL=http://localhost:4000
-SESSION_SECRET=replace-me-with-a-long-random-string
+**JWKS (JSON Web Key Set):** the IdP publishes public keys (e.g. `/.well-known/jwks.json`). The Aegora API uses them to verify that access tokens were signed by that issuer — without Aegora ever seeing private keys or org passwords.
 
-OIDC_ISSUER=https://YOUR_TENANT.auth0.com/
-OIDC_CLIENT_ID=your_client_id
-OIDC_CLIENT_SECRET=your_client_secret
-OIDC_REDIRECT_URI=http://localhost:3000/auth/callback
-OIDC_SCOPES=openid profile email
-OIDC_AUDIENCE=aegora-api
-OIDC_END_SESSION_URL=https://YOUR_TENANT.auth0.com/v2/logout
+**Why redirect is intentional:** auth-code + PKCE sends the browser to the IdP so Aegora never receives the organization password. That is the security story for assignments and production — not a missing signup page.
+
+## Dual local workflow
+
+Keep `OIDC_*` in `.env.local`. Toggle only:
+
+```env
+# Polish Aegora sign-in / sign-up (cinematic demo)
+AEGORA_FORCE_DEMO=1
+
+# Smoke real SSO (Auth0) — set 0 or remove the line, then restart Next
+# AEGORA_FORCE_DEMO=0
 ```
 
-Restart `npm run dev`. `/login` should show **Continue with SSO** (not Continue as demo).
+Restart `npm run dev` after changing the flag.
 
-Sign out must hit Auth0 logout (`OIDC_END_SESSION_URL`). The console **Sign out** control goes through `/auth/logout`, which clears Aegora cookies and redirects to Auth0 `/v2/logout` with `returnTo` + `client_id` (not only local cookie clear). Without that, **Continue** can silently SSO you back in.
+Assignment-friendly split:
 
-## 3. Backend `.env` (`aegora-backend`)
+- Screens / UX → `AEGORA_FORCE_DEMO=1` (honest demo copy: does not settle live funds).
+- Security / membership → `AEGORA_FORCE_DEMO=0` (SSO, JWKS on API, create-workspace / Settings → Members). Leave `AEGORA_CLAIM_DEMO_WORKSPACE` unset unless you want auto-join `ws_demo`.
 
-```bash
+## Auth0 look + recommended V1 connections (“everything” for humans)
+
+Aegora only redirects to Auth0. **Which buttons appear on Universal Login** is entirely Auth0 **Connections** — not frontend code. One OIDC app; many methods on the IdP.
+
+One Continue button on Aegora starts OIDC; method choice (email, Google, Microsoft, GitHub, …) happens on Auth0 Universal Login after Connections are enabled for **Aegora console**.
+
+### Recommended pack (assignment / local)
+
+Enable all of these for the **Aegora console** application:
+
+| Connection | Dashboard path | Notes |
+|---|---|---|
+| Username-Password (database) | Authentication → Database → Username-Password-Authentication → Applications → enable Aegora console | Email/password on Auth0 |
+| Google | Authentication → Social → Google → Applications → enable Aegora console | Often already on |
+| Microsoft | Authentication → Social → Microsoft Account → create if missing → enable for Aegora console | Work/school + personal |
+| GitHub | Authentication → Social → GitHub → enable for Aegora console | Optional for developers |
+
+### Branding Universal Login (the page after Aegora “Sign in”)
+
+You **cannot** restyle `manage.auth0.com` (Auth0’s own admin UI). You **can** restyle **Universal Login** — the hosted login users see after Aegora’s **Sign in** button.
+
+**Dashboard → Branding → Universal Login** (Customization Options / Themes on newer tenants).
+
+Goal: same **sky** identity as Aegora OIDC sheet — indigo actions, ice page wash, pearl widget, muted secondary text — not Auth0’s default violet (`#635DFF`).
+
+#### Colors (map to DESIGN.md / `globals.css`)
+
+| Auth0 theme field | Aegora value | Token |
+|---|---|---|
+| Primary button | `#192B78` | `--brand-indigo` / `--brand-fill` |
+| Primary button label | `#FFFFFF` | on-fill |
+| Base focus / links | `#192B78` | `--brand-indigo` |
+| Base hover | `#30449A` | `--brand-indigo-hover` (light) |
+| Page background | `#E5EFFF` | `--brand-ice` |
+| Widget background | `#FFFFFF` | surface |
+| Widget border | `#D7E2F5` | soft ice rim |
+| Header / body text | `#121F5C` | `--ink-deep` |
+| Icons | `#192B78` | `--brand-indigo` |
+| Input background | `#FFFFFF` | — |
+| Input border | `#C5D2EA` | quiet rim |
+| Input filled text | `#121F5C` | `--ink-deep` |
+| Input labels / placeholders | `#526492` | `--brand-muted` |
+| Secondary button border | `#C5D2EA` | — |
+| Secondary button label | `#192B78` | `--brand-indigo` |
+| Success | `#127562` | `--ok` |
+| Error | `#8C1F2B` | `--bad-ink` |
+| Read-only background | `#F5F8FF` | `--brand-pearl` |
+
+#### Borders / widget (feel like Aegora controls)
+
+| Auth0 field | Value | Why |
+|---|---|---|
+| Buttons style | `pill` if available, else `rounded` | Aegora CTAs are full-width rounded; UL can use rounded-pill |
+| Button border radius | `10` (Auth0 max) | closest to DESIGN 12px controls |
+| Input border radius | `10` (Auth0 max) | match buttons |
+| Widget corner radius | `16` | marketing panel range |
+| Show widget shadow | `true` | quiet lift, not a hard halo |
+| Logo position | `center` | matches spare OIDC sheet |
+| Logo height | `56` | wordmark-scale presence on UL |
+| Page layout | `center` | one instrument on ice |
+
+#### Friendly name (hide tenant slug)
+
+**Settings → General → Friendly Name** = `Aegora` (Save). UL subtitle becomes “Log in to **Aegora** …” instead of `dev-…`.
+
+#### Page background quirk
+
+Theme **Background color** `#E5EFFF` is injected as `--page-background-color` but New Universal Login may leave `body` white. Workaround already applied: **Page → Background image URL** =
+
+```text
+https://placehold.co/2400x1600/E5EFFF/E5EFFF.png
+```
+
+(solid ice PNG ≥2000px wide). Replace with a first-party HTTPS asset when the frontend is publicly hosted.
+
+#### Logo / favicon
+
+- Theme **Widget → Logo URL** and Tenant **Logo URL** (HTTPS only). Do **not** use `http://localhost:…` — Auth0 rejects it.
+- Private GitHub token URLs expire; do not paste those.
+- Local prep: `node scripts/make-auth0-logo.mjs` in `aegora-frontend` writes transparent `public/aeri/aegora-auth0-logo.{png,svg}` from the brand mark.
+- Current UL uses a public gist raw SVG of that mark at **56px** height (center). Prefer a first-party CDN URL after the frontend is publicly hosted: `https://<prod-host>/aeri/aegora-auth0-logo.svg`.
+
+#### Fonts (optional)
+
+Aegora UI: **Hanken Grotesk** (body) + **Bricolage Grotesque** (display). Auth0’s theme **Font URL** field requires a direct `.woff` / `.woff2` file — a Google Fonts CSS URL will not work (and must not be pasted into the theme JSON). Until a self-hosted woff2 is available, leave Auth0’s default font; keep reference text size **16** and title scale **150%** so type hierarchy stays calm.
+
+#### Apply / verify
+
+1. Paste colors above → Save / Publish.
+2. Upload brand mark.
+3. From Aegora with `AEGORA_FORCE_DEMO=0`, open `/login` → **Sign in** (fresh authorize URL).
+4. Confirm indigo primary (not violet), ice page, Aegora mark, social + database methods still present.
+
+Full custom HTML around the widget needs an Auth0 **custom domain** — skip for local/assignment unless required. Theme JSON reference for API/Terraform later: [AUTH0_UNIVERSAL_LOGIN_THEME.json](./AUTH0_UNIVERSAL_LOGIN_THEME.json).
+
+### If Universal Login only shows Google
+
+1. Open each connection above → **Applications** tab → toggle **Aegora console** on.  
+2. Save. Start SSO again from `http://localhost:3000/login` (fresh authorize; don’t reuse a stale Auth0 URL).  
+3. Database users: Authentication → Database → enable sign-ups if you want Create account on Auth0.
+
+### OAuth 2.0 vs OIDC (exam note)
+
+- **OAuth 2.0** — authorization framework: “allow this app to act with limited access,” using flows and tokens. It does not by itself define a standard “who is the user?” profile.
+- **OpenID Connect (OIDC)** — identity layer **on top of** OAuth 2.0: same redirect/code style, plus ID token / user info so the app learns **who** signed in (`sub`, email, …).
+- Aegora uses **OIDC authorization code + PKCE**: browser goes to Auth0 (OAuth authorize), returns with a code, BFF exchanges it for tokens, API verifies the access token with **JWKS**.
+
+## 1. Auth0 application
+
+Create a Regular Web Application.
+
+Allowed Callback URLs:
+
+```text
+http://localhost:3000/auth/callback
+```
+
+Allowed Logout URLs:
+
+```text
+http://localhost:3000/login?signedOut=1
+```
+
+Allowed Web Origins:
+
+```text
+http://localhost:3000
+```
+
+## 2. Frontend `.env.local`
+
+```env
+OIDC_ISSUER=https://YOUR_TENANT.auth0.com/
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
+OIDC_REDIRECT_URI=http://localhost:3000/auth/callback
+OIDC_AUDIENCE=aegora-api
+OIDC_END_SESSION_URL=https://YOUR_TENANT.auth0.com/v2/logout
+# Dual workflow: 1 = Aegora demo login/signup UI; 0 = Auth0 SSO (use 0 for real OIDC smoke)
+AEGORA_FORCE_DEMO=0
+AEGORA_API_BASE_URL=http://localhost:4000
+NEXT_PUBLIC_API_BASE_URL=http://localhost:4000
+```
+
+Include `email` in the Auth0 access token so pending email members can bind on first login.
+
+### Access-token `email` claim (Auth0 Action)
+
+1. Auth0 Dashboard → **Actions → Library → Build Custom** → trigger **Login / Post Login**.
+2. Paste:
+
+```js
+exports.onExecutePostLogin = async (event, api) => {
+  const email = event.user.email;
+  if (email) {
+    api.accessToken.setCustomClaim("email", email);
+  }
+};
+```
+
+3. **Actions → Flows → Login** → add the action to the flow → Deploy.
+4. Confirm the API identifier `aegora-api` is requested (`OIDC_AUDIENCE`) so the access token is a JWT your API verifies with JWKS.
+
+## 3. Backend `.env`
+
+```env
 JWT_ISSUER=https://YOUR_TENANT.auth0.com/
 JWT_AUDIENCE=aegora-api
 ```
 
 `JWT_ISSUER` must match the access token `iss` claim exactly (Auth0 usually includes the trailing `/`). Restart the API.
 
-## 4. Membership for your Auth0 user
+For SSO smoke against the API, the backend must have `JWT_ISSUER` set. Demo force mode on the frontend still needs the API on the **dev** bearer path if you expect `dev:` subjects — typically run API without `JWT_ISSUER` for pure demo, or use OIDC mode when the API expects Auth0 JWTs.
 
-**Automatic (local only):** after a successful SSO callback, the Next.js BFF calls `POST /v1/dev/claim-demo-workspace` with your access token. That endpoint (disabled in production) ensures `ws_demo` exists and upserts `OWNER` for your Auth0 `sub`. Sign out and SSO once more if you logged in before this existed.
+## 4. Membership
 
-**Manual fallback** (if auto-claim fails — e.g. API down during callback):
+**Product path (slice C):** after SSO, the console loads `GET /v1/workspaces`.
 
-1. Auth0 → **User Management → Users** → copy **user_id** (e.g. `auth0|abc123`).
-2. Upsert membership:
+- If you have no memberships, you see the empty state and can **Create workspace** (you become OWNER).
+- Owners manage people under **Settings → Members** (email and/or Auth0 `sub`).
+- Email-only adds stay pending until that person signs in with a matching email claim.
+
+**Local shortcut (opt-in):** set `AEGORA_CLAIM_DEMO_WORKSPACE=1` on the frontend (non-production only). The SSO callback then calls `POST /v1/dev/claim-demo-workspace`, which upserts OWNER on `ws_demo` for your Auth0 `sub`. **Default is off** so local OIDC matches production: zero memberships → empty state → **Create workspace**. Production never auto-claims.
+
+**Manual SQL fallback** (if needed):
 
 ```sql
 INSERT INTO workspace_memberships (id, workspace_id, user_subject, role, created_at)
@@ -75,20 +239,23 @@ ON CONFLICT (workspace_id, user_subject)
 DO UPDATE SET role = EXCLUDED.role;
 ```
 
-3. Sign out, SSO again, open Overview — API calls should succeed with `X-Workspace-Id: ws_demo`.
-
-Members/invites UI (slice C) still replaces this smoke path for real multi-user workspaces.
-
 ## 5. Smoke checklist
 
-- [ ] `/login` shows Continue with SSO
-- [ ] SSO completes and lands on `/overview`
-- [ ] First SSO creates/updates `workspace_memberships` for your Auth0 `sub` (auto-claim)
+### Demo UI (`AEGORA_FORCE_DEMO=1`)
+
+- [ ] `/login` and `/signup` show the cinematic demo forms (not only Continue with SSO)
+- [ ] Trust copy stays honest (demo session does not settle live funds)
+- [ ] Restart Next after changing the flag
+
+### OIDC SSO (`AEGORA_FORCE_DEMO=0` or unset)
+
+- [ ] `/login` shows Continue with SSO; `/signup` redirects to `/login`
+- [ ] SSO completes and lands on `/overview` (or empty state → create workspace)
+- [ ] Settings → Members lists you as owner; add by email works
 - [ ] Network: `/api/aegora/...` returns 200 (not 401/403) after membership
-- [ ] Sign out goes through Auth0 logout (`OIDC_END_SESSION_URL`), then `/login?signedOut=1` — **Continue** must not silently SSO you back in
+- [ ] Sign out goes through Auth0 logout (`OIDC_END_SESSION_URL`), then `/login?signedOut=1` — Continue must not silently SSO you back in
 - [ ] Expired access token with a refresh cookie is renewed by the BFF (or clears session → 401)
-- [ ] Missing membership shows “signed in, but not a member” (not a fake empty list)
-- [ ] Unset all `OIDC_*` on the frontend → demo login returns (for local Matrix A work)
+- [ ] Missing membership shows the empty state or “signed in, but not a member” on API errors
 
 ## 6. Common failures
 
@@ -96,9 +263,11 @@ Members/invites UI (slice C) still replaces this smoke path for real multi-user 
 |---|---|
 | `/login?error=oidc` after Auth0 | Callback URL mismatch, wrong secret, or PKCE/state cookie lost |
 | API 401 Invalid bearer | `JWT_ISSUER` / trailing slash mismatch, or missing `OIDC_AUDIENCE` so Auth0 issued an opaque/id-style token |
-| API 403 WORKSPACE_ACCESS_DENIED | Membership row missing for Auth0 `sub` |
-| Still see Continue as demo | `OIDC_*` not all set, or Next not restarted |
+| API 403 WORKSPACE_ACCESS_DENIED | Membership row missing for Auth0 `sub` (create workspace, or set `AEGORA_CLAIM_DEMO_WORKSPACE=1` for local smoke) |
+| Pending email never activates | Access token lacks `email` claim |
+| Still see SSO only | `AEGORA_FORCE_DEMO` not `1`, or Next not restarted |
+| Still see demo forms during SSO smoke | `AEGORA_FORCE_DEMO=1` still set — set `0` and restart |
 
 ## Out of scope here
 
-Members/invites UI (slice C), Auth0 Organizations, and production callback URLs on a deployed host.
+Auth0 Organizations, outbound invite emails, production callback URLs on a deployed host, and building a first-party password IdP (rejected in ADR-0012).

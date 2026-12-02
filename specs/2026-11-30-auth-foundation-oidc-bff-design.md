@@ -34,11 +34,12 @@ Make console authentication production-safe and IdP-portable: refuse demo/shared
 
 | Condition | Mode | Login | BFF `Authorization` |
 |---|---|---|---|
-| OIDC env complete | **oidc** | Auth code + PKCE via BFF | Caller access token |
+| Non-prod + `AEGORA_FORCE_DEMO=1` (even if OIDC env complete) | **demo** | Cinematic HMAC demo `/login`+`/signup` | `Bearer dev:<userId>` (API must be on dev verifier) |
+| OIDC env complete (and force-demo off) | **oidc** | Auth code + PKCE via BFF → IdP | Caller access token |
 | OIDC unset and non-production | **demo** | HMAC demo cookie | `Bearer dev:<userId>` |
 | OIDC unset and production | **refuse** | Misconfig message; no demo mint | 503/404; no shared token |
 
-Helpers: `isOidcConfigured()`, `isDemoAuthAllowed()` (demo only when non-prod and OIDC unset).
+Helpers: `isOidcConfigured()`, `isForceDemo()`, `isDemoAuthAllowed()` (demo when non-prod and OIDC unset **or** non-prod force-demo). `AEGORA_FORCE_DEMO` is ignored in production. Product decision: [ADR-0012](../adr/0012-authentication-model.md) (OIDC + dual local UI; no in-house IdP).
 
 ### 4.2 OIDC cookies and demo cookie
 
@@ -91,6 +92,7 @@ Replace production `AEGORA_API_TOKEN` path in `src/app/api/aegora/[...path]/rout
 
 - Required for oidc: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`
 - Optional: `OIDC_SCOPES`, `OIDC_AUDIENCE`, `OIDC_END_SESSION_URL`
+- Local only: `AEGORA_FORCE_DEMO=1` — cinematic demo UI while OIDC_* stay set (see `engineering/AUTH0_LOCAL_OIDC.md`)
 - Keep `SESSION_SECRET` for demo HMAC + signing meta/PKCE state
 - Document deprecation of `AEGORA_API_TOKEN` for human console BFF forwarding
 
@@ -100,11 +102,9 @@ Replace production `AEGORA_API_TOKEN` path in `src/app/api/aegora/[...path]/rout
 - This spec; implementation plan under `plans/`.
 - Frontend `.env.example`.
 
-## 5. Slice C preview (not this implementation)
+## 5. Slice C preview
 
-- Invite/list/update/remove `WorkspaceMembership` APIs (owner/admin).
-- Settings → Members UI.
-- Production first-login with zero memberships: invite-only empty state (no auto-owner bootstrap).
+Delivered in [members/invites slice C](2026-12-01-members-invites-slice-c-design.md): membership APIs, Settings Members UI, create-workspace empty state (no production auto-owner).
 
 ## 6. Test plan
 

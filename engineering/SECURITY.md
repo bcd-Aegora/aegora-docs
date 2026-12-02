@@ -36,3 +36,7 @@ Require explicit review for:
 - replay/idempotency.
 
 Never commit `.env`, private keys, mnemonics, provider secrets or production tokens.
+
+## Local OIDC (Auth0)
+
+Human console login against Auth0: [AUTH0_LOCAL_OIDC.md](AUTH0_LOCAL_OIDC.md). Do not put Auth0 client secrets in the browser or in git.

@@ -28,6 +28,8 @@
 - `DEVELOPER` — Developer / Agent Operator
 - `REVIEWER` — Security / Risk Reviewer
 
+Optional `email` (normalized lowercase) identifies a member before or after IdP login. Pending email-only rows use `user_subject` = `pending:email:<normalizedEmail>` until first login binds the real IdP `sub`. Those pending subjects never satisfy `WorkspaceAccess` checks.
+
 Canonical persona mapping, Matrix A permission table, and non-membership actors (Service Provider, Platform Admin, AI Agent) live in `PRD.md` §5. Do not add those three as `WorkspaceRole` values.
 
 Authorization is checked in application services via `WorkspaceAccess.assertCan(subject, workspaceId, permission)` after Bearer/OIDC identity verification.
