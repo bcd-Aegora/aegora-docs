@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="https://github.com/bcd-Aegora/aegora-frontend/raw/main/public/aeri/aegora-brand-mark.png" alt="Aegora" width="128" />
+</p>
+
 # Aegora — Product and Engineering Documentation
 
-**Status:** planning baseline / implementation specification; features listed here are not automatically implemented.
+**Status:** planning baseline and implementation specification. A feature written here is a requirement, not proof that a repo has shipped it. Current runbooks live in each product repo's `README.md`.
 
 This is the **canonical source of truth** shared by the five Aegora repositories. Do not maintain independent conflicting PRDs in the backend and frontend.
 

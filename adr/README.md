@@ -23,14 +23,22 @@ Create an ADR for changes to:
 
 Do not create ADRs for trivial library changes.
 
-## Index (selected)
+## Index
 
 | ADR | Topic |
 |---|---|
+| [0001](0001-use-modular-monolith.md) | Modular monolith for the backend |
+| [0002](0002-hybrid-onchain-offchain.md) | Hybrid on-chain / off-chain data model |
+| [0003](0003-openapi-contract.md) | OpenAPI as the frontend/backend contract |
+| [0004](0004-postgresql-system-of-record.md) | PostgreSQL as the operational system of record |
+| [0005](0005-separate-two-acp-concerns-and-ahp.md) | Separate editor ACP, AHP, and commerce ACP |
+| [0006](0006-use-risk-tiered-ai-engineering-harness.md) | Risk-tiered AI engineering harness |
+| [0007](0007-prioritize-x402-v2-and-defer-acp-commerce.md) | x402 V2 first; defer ACP-Commerce |
+| [0008](0008-nestjs-prisma-bullmq.md) | NestJS, Prisma, and BullMQ |
 | [0009](0009-decision-vocabulary-allow-review-block.md) | Decision vocabulary `ALLOW` / `REVIEW` / `BLOCK` |
 | [0010](0010-controlled-signer-payment-enforcement.md) | Controlled signer + `AegoraPaymentManager` |
 | [0011](0011-sync-lifecycle-to-registry.md) | Sync lifecycle changes to `AegoraRegistry` (Accepted — phased) |
-| [0012](0012-authentication-model.md) | Authentication model: portable OIDC console BFF, signed demo bridge, no shared human bearer (Proposed) |
-| [0013](0013-workspace-invite-email-via-ses.md) | Workspace invite email via Mailgun behind a port (SES kept as alternative), off by default (Proposed) |
+| [0012](0012-authentication-model.md) | Portable OIDC console BFF, signed demo bridge, no shared human bearer (Proposed) |
+| [0013](0013-workspace-invite-email-via-ses.md) | Workspace invite email via Mailgun behind a port, off by default (Proposed) |
 
 Team-wide string vocabulary: [`architecture/NAMING.md`](../architecture/NAMING.md).
