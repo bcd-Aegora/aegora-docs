@@ -1,14 +1,14 @@
 # On-Chain Protocol V2 — Hardened Multi-Asset Governance, EIP-712 Approvals, Account Abstraction & Escrow Hooks
 
-Date: 2026-12-09  
-Repos: `aegora-contracts` (implementation), `aegora-docs` (spec & ADR update)  
+Date: 2026-12-09
+Repos: `aegora-contracts` (implementation), `aegora-docs` (spec & ADR update)
 Related: [ADR-0002](../adr/0002-hybrid-onchain-offchain.md), [ADR-0010](../adr/0010-controlled-signer-payment-enforcement.md), [ADR-0011](../adr/0011-sync-lifecycle-to-registry.md), [PRD](../PRD.md)
 
 ---
 
 ## 1. Goal & Strategic Context
 
-Upgrade Aegora's smart-contract layer (`aegora-contracts`) from a single-asset local Hardhat V1 prototype into an **industry-grade, wallet-agnostic on-chain financial governance protocol** deployable across local Hardhat (`31337`) and Base Sepolia (`84532`) with deterministic CREATE2 addresses.
+Upgrade Aegora's smart-contract layer (`aegora-contracts`) from a single-asset local Hardhat V1 prototype into an **industry-grade, wallet-agnostic on-chain financial governance protocol** built on **Foundry (`forge` / `anvil` / `cast`) + Slither** and deployable across local Anvil (`31337`) and Base Sepolia (`84532`) with deterministic CREATE2 addresses.
 
 ### Industry Differentiation
 
@@ -21,7 +21,7 @@ Upgrade Aegora's smart-contract layer (`aegora-contracts`) from a single-asset l
 
 ### Full-System Roadmap Context (4 Ordered Sub-Projects)
 
-1. **Sub-Project 1 (This Spec) — On-Chain Protocol V2 (`aegora-contracts`):** Contracts, EIP-712 `m-of-n` approvals, Merkle receipt batching, multi-asset SpendVault, EscrowHook, EIP-7702 Executor, ERC-7579 PolicyModule, CREATE2/Base Sepolia deployment, Hardhat + Foundry fuzz/invariant suites.
+1. **Sub-Project 1 (This Spec) — On-Chain Protocol V2 (`aegora-contracts`):** Pure Foundry migration (ADR-0014), 7 modular contracts, EIP-712 `m-of-n` approvals, Merkle receipt batching, multi-asset SpendVault, EscrowHook, EIP-7702 Executor, ERC-7579 PolicyModule, CREATE2/Base Sepolia `forge script` deployment, fuzz + stateful invariant suites, gas snapshots, Slither CI, and Node ABI/manifest export bridge.
 2. **Sub-Project 2 — Production Chain Infra, Indexer & Unified Payment Rails (`aegora-backend`):** Upgrade `EthersChainAdapter` to Protocol V2, finish ADR-0011 (atomic outbox, 3-key separation, workspace-scoped IDs, sync-pending gate), add Ponder GraphQL event indexer + drift monitor, Merkle receipt batcher worker, and unify x402 V2 with on-chain enforcement.
 3. **Sub-Project 3 — Non-Custodial Web3 Console (`aegora-frontend`):** Add `wagmi` + `viem` for in-browser EIP-712 human approvals, non-custodial `FUND_MANAGER_ROLE` vault funding/caps, `PAUSER_ROLE` kill-switch, Merkle receipt verifier, and Base Sepolia explorer links.
 4. **Sub-Project 4 — Ecosystem & Sellability (`aegora-docs` + SDK/CLI/MCP):** `aegora` CLI & MCP server, pluggable external wallet adapters (Crossmint / Circle / Safe), compliance evidence export, and updated ADRs.
@@ -32,14 +32,14 @@ Upgrade Aegora's smart-contract layer (`aegora-contracts`) from a single-asset l
 
 | Topic | Decision |
 | --- | --- |
-| Toolchain & Security Testing | **Hardhat + Foundry hybrid**: preserve Hardhat for JS/TS tests, ABI exports, and deployment manifests; add Foundry (`forge`) for stateless fuzzing and stateful invariant proofs. |
+| Toolchain & Security Testing | **Pure Foundry (`forge` / `anvil` / `cast`) + Slither** (justified in ADR-0014): native Solidity unit, stateless fuzz, and stateful invariant testing, `forge fmt`, `forge snapshot`, `forge script --broadcast --verify`, Slither static analysis in CI, plus a thin Node script (`scripts/export-abis.mjs`) to emit JSON ABIs and Manifest Schema V2 for TypeScript consumers (`aegora-backend`, Ponder, `aegora-frontend`). |
 | Architecture | **Approach 1 — Modular Composable Protocol V2**: 7 small, non-upgradeable runtime contracts + deterministic CREATE2 deployer. No upgrade proxies (`aegora-contracts/AGENTS.md`). |
 | Delegated Spending Model | Native multi-asset `AegoraSpendVault` + `Aegora7702Executor` (EIP-7702) + `AegoraPolicyModule` (ERC-7579 Hook). |
 | Human Approvals | On-chain **EIP-712 `m-of-n` workspace approver signature verification** inside `AegoraPaymentManager`, enforced fail-closed whenever `requiresApproval == true` OR `amount > autonomousLimit`. |
 | Evidence & Receipts | Dedicated `AegoraEvidenceRegistry` supporting both single keyed receipts and **OZ double-hash Merkle batch roots** with on-chain `verifyReceiptProof`. |
 | Settlement Hooks & Escrow | Pluggable `IAegoraSettlementHook` + reference `AegoraEscrowHook` (instant ERC-20 transfer when `hook == address(0)`; deliverable/evaluator/dispute/expiry escrow when `hook == AegoraEscrowHook`). |
 | Assets & Networks | Multi-asset allowlist (local: `MockERC20` mUSDC + mEURC; Base Sepolia: Circle testnet USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e`) + deterministic CREATE2 deployment. |
-| Solidity Version | `^0.8.28` with OpenZeppelin Contracts `^5.4.0` (consistent across Hardhat and Foundry). |
+| Solidity Version | `^0.8.28` with OpenZeppelin Contracts `^5.4.0` (Foundry `foundry.toml` with `optimizer = true`, `optimizer_runs = 200`, `via_ir = true`). |
 
 ---
 
@@ -344,7 +344,7 @@ struct AccountConfig {
 ## 5. Deterministic CREATE2 Deployment, Base Sepolia & Manifest Schema V2
 
 ### CREATE2 Strategy
-- Local Hardhat (`31337`): deploy `AegoraCreate2Deployer` (thin wrapper around OpenZeppelin `Create2.deploy`) once, then deploy all 7 runtime contracts using fixed versioned salts:
+- Local Anvil (`31337`): deploy `AegoraCreate2Deployer` (thin wrapper around OpenZeppelin `Create2.deploy`) once, then deploy all 7 runtime contracts using fixed versioned salts:
   - `keccak256("aegora.v2.Registry")`
   - `keccak256("aegora.v2.EvidenceRegistry")`
   - `keccak256("aegora.v2.PaymentManager")`
@@ -352,13 +352,15 @@ struct AccountConfig {
   - `keccak256("aegora.v2.EscrowHook")`
   - `keccak256("aegora.v2.7702Executor")`
   - `keccak256("aegora.v2.PolicyModule")`
-- Base Sepolia (`84532`) & future EVM chains: use the same deterministic deployer/salts (or canonical Nick's CREATE2 factory `0x4e59b44847b379578588920cA78FbF26c0B4956C`) so contract addresses are predictable across networks.
+- Base Sepolia (`84532`) & future EVM chains: `script/DeployProtocolV2.s.sol` deploys via deterministic CREATE2 (`AegoraCreate2Deployer` or canonical Nick's deployer `0x4e59b44847b379578588920cA78FbF26c0B4956C`) using `forge script --broadcast --verify` so contract addresses are predictable across networks and verified on Basescan.
 - Constructor args use immutable admin/contract references computed deterministically up-front via `computeAddress` before deployment, ensuring zero address-order cycles.
 
-### Network Configuration (`hardhat.config.ts`)
-- Preserves default `hardhat` / `localhost` (`http://127.0.0.1:8545`, `chainId: 31337`).
-- Adds `baseSepolia` (`chainId: 84532`, `BASE_SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY` loaded from env only when present — never required for local tests).
-- Adds optional `etherscan` / Basescan verification config (`BASESCAN_API_KEY`).
+### Foundry Configuration (`foundry.toml`)
+- `src = "src"`, `test = "test"`, `script = "script"`, `out = "out"`, `solc_version = "0.8.28"`, `optimizer = true`, `optimizer_runs = 200`, `via_ir = true`.
+- `[rpc_endpoints]`: `local = "http://127.0.0.1:8545"`, `base_sepolia = "${BASE_SEPOLIA_RPC_URL}"`.
+- `[etherscan]`: `base_sepolia = { key = "${BASESCAN_API_KEY}", url = "https://api-sepolia.basescan.org/api" }`.
+- `[profile.ci.fuzz]`: `runs = 1000`, `seed = "0x1"`; `[profile.ci.invariant]`: `runs = 256`, `depth = 128`.
+- `fs_permissions = [{ access = "read-write", path = "./deployments" }]` so `script/DeployProtocolV2.s.sol` and `script/VerifyDeployment.s.sol` write and verify Manifest Schema V2 JSON directly.
 
 ### Manifest Schema V2 (`deployments/<network>-<chainId>.json`)
 ```json
@@ -396,38 +398,37 @@ struct AccountConfig {
 }
 ```
 
-### Automated Post-Deploy Verification (`scripts/verify-deployment.mjs`)
-Verifies on-chain:
+### Automated Post-Deploy Verification (`script/VerifyDeployment.s.sol`)
+Verifies on-chain (callable both inside tests and against live Anvil / Base Sepolia via `forge script`):
 1. Code exists at every contract address and immutable wiring (`vault.paymentManager()`, `vault.registry()`, `escrow.vault()`, etc.) matches the manifest.
 2. Every asset in `allowedAssets` and hook in `allowedHooks` is allowlisted in `AegoraRegistry`.
 3. **Strict role separation:** fails if `REGISTRAR_ROLE == AUTHORIZER_ROLE`, if any operational signer holds `FUND_MANAGER_ROLE` or `PAUSER_ROLE`, if `SETTLER_ROLE` on `PaymentManager` is granted to an EOA, or if the deployer still holds any operational role.
 
-### ABI Export (`scripts/export-abis.mjs`)
-Exports all 7 runtime contract ABIs + full artifacts + a combined `artifacts-export/manifest.json` index so Sub-Project 2 (`aegora-backend` + Ponder) and Sub-Project 3 (`aegora-frontend` Wagmi) can sync deterministically.
+### ABI & Manifest Export Bridge (`scripts/export-abis.mjs`)
+Thin zero-dependency Node ESM script reading Foundry's `out/<Contract>.sol/<Contract>.json` to export all 7 runtime contract ABIs (`artifacts-export/<Contract>.abi.json` + `<Contract>.json`) and a combined `artifacts-export/manifest.json` index so Sub-Project 2 (`aegora-backend` + Ponder) and Sub-Project 3 (`aegora-frontend` Wagmi) sync deterministically.
 
 ---
 
 ## 6. V1 → V2 Transition & Testing Matrix
 
 ### Transition Strategy
-- Implement Protocol V2 in `aegora-contracts` on a dedicated feature branch (`feat/protocol-v2`).
+- Implement Protocol V2 in `aegora-contracts` on a dedicated feature branch (`feat/protocol-v2`), replacing Hardhat with pure Foundry (`foundry.toml`, `src/`, `test/`, `script/`, `lib/`).
 - `aegora-backend` continues passing CI against its existing vendored V1 ABI files until Sub-Project 2 migrates `EthersChainAdapter` to Manifest Schema V2 and the new contract ABIs.
-- Record an ADR (`aegora-docs/adr/0014-onchain-protocol-v2.md`) alongside implementation summarizing the V2 architecture.
+- Record an ADR (`aegora-docs/adr/0014-onchain-protocol-v2.md`) alongside implementation documenting both the Protocol V2 contract design and the Foundry + Slither toolchain migration.
 
-### Hardhat TypeScript Suite (`test/*.ts`)
-- `AegoraRegistry.ts`: workspace-scoped provider collision isolation, multi-asset & hook allowlists, per-asset hard/autonomous limits, `m-of-n` approver registration, monotonic policies, pause/revoke finality, unauthorized role reverts.
-- `AegoraEvidenceRegistry.ts`: single keyed receipt idempotency/immutability, Merkle batch anchoring, valid/invalid/tampered/second-preimage `verifyReceiptProof` cases.
-- `AegoraPaymentManager.ts`: autonomous payments (`<= autonomousLimit`), mandatory EIP-712 `1-of-1` and `2-of-3` human approvals (`> autonomousLimit` or `requiresApproval`), rejection of duplicate signers, out-of-order signers, wrong signer, tampered amount/`payTo`/hook/`requestFingerprint`, expired authorization, mid-flight pause/revoke between `authorize` and `consume`, replay lock.
-- `AegoraSpendVault.ts`: multi-asset deposits/withdrawals, fee-on-transfer accounting, per-asset daily caps, local vault kill-switch, instant settlement (`hook == address(0)`), unauthorized calls.
-- `AegoraEscrowHook.ts`: full happy path (`Funded → Submitted → Released`), workspace approver release, `Disputed → resolveDispute` (both release and refund), `refundExpired` back to Vault balance while confirming `spentToday` does **not** decrease, unauthorized caller reverts.
-- `Aegora7702Executor.ts`: session key config/revoke, ERC-20 `transfer`/`approve` recipient & per-call & cumulative spend caps, live `AegoraRegistry` agent pause/revoke kill-switch, `incrementSessionEpoch()` global wipe, ERC-7201 slot verification.
-- `AegoraPolicyModule.ts`: ERC-7579 `onInstall`/`onUninstall`/`isModuleType(4)`, mock smart account `execute` passing within limits, blocking over-limit transfers, blocking infinite `approve`, blocking paused agents/expired policies, blocking non-allowlisted targets, and `postCheck` catching malicious nested balance drains.
-- `DeploymentVerification.ts`: end-to-end CREATE2 local deploy + `verify-deployment` pass + negative test proving role-collision detection fails verification.
+### Foundry Unit & Integration Suite (`test/unit/*.t.sol`, `test/integration/*.t.sol`)
+- `test/unit/AegoraRegistry.t.sol`: workspace-scoped provider collision isolation, multi-asset & hook allowlists, per-asset hard/autonomous limits, `m-of-n` approver registration, monotonic policies, pause/revoke finality, unauthorized role reverts.
+- `test/unit/AegoraEvidenceRegistry.t.sol`: single keyed receipt idempotency/immutability, Merkle batch anchoring, valid/invalid/tampered/second-preimage `verifyReceiptProof` cases.
+- `test/unit/AegoraPaymentManager.t.sol`: autonomous payments (`<= autonomousLimit`), mandatory EIP-712 `1-of-1` and `2-of-3` human approvals (`> autonomousLimit` or `requiresApproval`), rejection of duplicate signers, out-of-order signers, wrong signer, tampered amount/`payTo`/hook/`requestFingerprint`, expired authorization, mid-flight pause/revoke between `authorize` and `consume`, replay lock.
+- `test/unit/AegoraSpendVault.t.sol`: multi-asset deposits/withdrawals, fee-on-transfer accounting, per-asset daily caps, local vault kill-switch, instant settlement (`hook == address(0)`), unauthorized calls.
+- `test/unit/AegoraEscrowHook.t.sol`: full happy path (`Funded → Submitted → Released`), workspace approver release, `Disputed → resolveDispute` (both release and refund), `refundExpired` back to Vault balance while confirming `spentToday` does **not** decrease, unauthorized caller reverts.
+- `test/unit/Aegora7702Executor.t.sol`: session key config/revoke, ERC-20 `transfer`/`approve` recipient & per-call & cumulative spend caps, live `AegoraRegistry` agent pause/revoke kill-switch, `incrementSessionEpoch()` global wipe, ERC-7201 slot verification (using `vm.signDelegation` / `vm.etch` for 7702 code delegation).
+- `test/unit/AegoraPolicyModule.t.sol`: ERC-7579 `onInstall`/`onUninstall`/`isModuleType(4)`, mock smart account `execute` passing within limits, funding `AegoraSpendVault`, blocking over-limit transfers, blocking infinite `approve`, blocking paused agents/expired policies, blocking non-allowlisted targets, and `postCheck` catching malicious nested balance drains.
+- `test/integration/DeploymentVerification.t.sol`: end-to-end CREATE2 deploy via `DeployProtocolV2.s.sol` + `VerifyDeployment.s.sol` pass + negative test proving role-collision detection fails verification.
 
-### Foundry Fuzz & Stateful Invariant Suite (`test/foundry/*.t.sol`)
-- `foundry.toml` configured to share `contracts/` as `src`, `node_modules/@openzeppelin/` via `remappings.txt`, and `test/foundry/` as `test`.
-- **Stateless fuzz tests (`AegoraFuzz.t.sol`):** randomized deposit/withdraw/payment amounts, fee-on-transfer deltas, Merkle proof trees, and EIP-712 signature fuzzing.
-- **Stateful invariant tests (`AegoraProtocolInvariant.t.sol`):** bounded handler executing random sequences of `deposit`, `setDailyLimit`, `authorize`, `executePayment` (instant + escrow), `escrowRelease`, `escrowRefund`, `withdraw`, `pauseAgent`, `revokeAgent`, asserting 6 invariants after every sequence:
+### Foundry Fuzz & Stateful Invariant Suite (`test/fuzz/*.t.sol`, `test/invariant/*.t.sol`)
+- **Stateless fuzz tests (`test/fuzz/AegoraFuzz.t.sol`):** randomized deposit/withdraw/payment amounts, fee-on-transfer deltas, Merkle proof trees, and EIP-712 signature fuzzing.
+- **Stateful invariant tests (`test/invariant/AegoraProtocolInvariant.t.sol` + `test/invariant/handlers/AegoraHandler.sol`):** bounded handler executing random sequences of `deposit`, `setDailyLimit`, `authorize`, `executePayment` (instant + escrow), `escrowRelease`, `escrowRefund`, `withdraw`, `pauseAgent`, `revokeAgent`, asserting 6 invariants after every sequence:
   1. **Vault Solvency:** `sum_i vault.balanceOf(agent_i, asset) <= IERC20(asset).balanceOf(vault)` for every asset.
   2. **Daily Cap Integrity:** `vault.spentToday(agent, asset) <= vault.dailyLimitOf(agent, asset)` always (refunds never reset daily spend).
   3. **Hard Limit Ceiling:** No settled payment ever exceeds `hardLimitBaseUnits`.
@@ -435,10 +436,13 @@ Exports all 7 runtime contract ABIs + full artifacts + a combined `artifacts-exp
   5. **Kill-Switch Finality:** No paused or revoked agent settles via Vault, 7702 Executor, or 7579 PolicyModule.
   6. **Replay Impossibility:** No `paymentId` is ever consumed more than once.
 
-### CI (`.github/workflows/ci.yml`)
-1. `npm ci && npm run compile && npm test` (Hardhat suite)
-2. `forge test -vvv` (Foundry fuzz + invariant suite via `foundry-rs/foundry-toolchain`)
-3. `npm run export:abis` + clean-tree / artifact freshness check
+### Industry CI/CD Pipeline (`.github/workflows/ci.yml`)
+1. `forge fmt --check` (formatting gate)
+2. `forge build --sizes` (compilation + EIP-170 24 KB contract-size check)
+3. `FOUNDRY_PROFILE=ci forge test -vvv` (unit + integration + 1,000-run fixed-seed fuzz + stateful invariants)
+4. `forge snapshot --check` (gas regression gate)
+5. `slither . --config-file slither.config.json` (static security analysis — fail on High/Medium findings)
+6. `node scripts/export-abis.mjs` + artifact freshness check
 
 ---
 
