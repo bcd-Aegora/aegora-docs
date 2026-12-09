@@ -26,6 +26,19 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
    7. **Stuck submitted escrows.** A `Submitted` escrow never released or disputed would lock funds forever. `refundExpired` also accepts `Submitted` escrows once `block.timestamp > deadline + 7 days`; disputed escrows are unaffected.
    8. **Pause and revocation.** Making revoke and revocation transitions `whenNotPaused` would stop the kill switch during a pause. Revocation actions (`PaymentManager.revoke`, `Registry.setAgentStatus(..., Revoked)`, `Registry.setProviderStatus(..., Revoked)`, `Registry.revokePolicy`, `SpendVault.revokeAgent`) are never paused-gated; all other writes are paused-gated.
    9. **Deployment manifest.** The spec's `deploymentTransactions` cannot be filled from inside a Foundry script. The manifest records addresses, roles, allowlists and `deployedAt`; transaction hashes live in Foundry's `broadcast/` logs and the manifest points there.
+   10. **`enforceVaultOnly` funding.** When `enforceVaultOnly` is true, `approve(spendVault, x)` stays allowed up to `hardLimitBaseUnits` (uncounted); other direct transfers and non-vault approvals revert `VaultOnlyEnforced`.
+   11. **Executor registry.** `Aegora7702Executor` requires non-zero Registry and enforces agent/policy on every session call; rejects `target == address(this)`; no `transferFrom` session selector; token sessions require non-zero recipient.
+
+**Open items (require decisions before mainnet-like use):**
+
+- **A:** No cumulative native-value cap across session-key calls.
+- **B:** De-listed hooks cannot `refundFromHook` for open escrows.
+
+**Known limitations:**
+
+- **C:** `AegoraPolicyModule.onUninstall` does not reset daily/spend counters.
+- **D:** Policy enforcement applies only to ERC-7579 accounts that install the hook.
+- **E:** Invariant handler sticky revoke/pause reduces effective fuzz coverage.
 
 ## Consequences
 
@@ -41,4 +54,73 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 
 ## Verification
 
-Filled in when the branch is merged: `forge --version` output, test counts, Slither result, and the Anvil deployment verification output.
+Recorded **2026-12-10** on `aegora-contracts` branch `feat/protocol-v2`. Verification commands were run against contract sources at `0f0f2b61ca2cfa15284b7be39c7eab6ebc0e1f72`; contracts documentation commit: `a2442e0505022d5c0f4af09719a92dd6b9100ab5`. Contracts are unaudited; open items **A** and **B** above remain unresolved. No Base Sepolia broadcast was performed.
+
+### `forge --version`
+
+```text
+forge Version: 1.10.1
+Commit SHA: 7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378
+Build Timestamp: 2026-11-26T18:58:16.215539000Z (1795719496)
+Build Profile: build
+```
+
+### `FOUNDRY_PROFILE=ci forge test` (final summary line)
+
+```text
+Ran 14 test suites in 19.89s (24.00s CPU time): 172 tests passed, 0 failed, 0 skipped (172 total tests)
+```
+
+### Slither (`slither . --config-file slither.config.json --fail-medium`)
+
+Exit code: **0**
+
+```text
+INFO:Slither:. analyzed (47 contracts with 95 detectors), 18 result(s) found
+```
+
+### `.gas-snapshot` SHA-256
+
+```text
+Algorithm : SHA256
+Hash      : D5CA005917B7D1A2FCE8E7E87E0386134E4C1B5333A6F523A2D1C4B6655C7486
+Path      : .gas-snapshot
+```
+
+### `artifacts-export/v2/manifest.json` SHA-256
+
+```text
+Algorithm : SHA256
+Hash      : 469B49175FACA5FF32245FDF638253676093BD9C85CEDEDF4B93E3411355E7F5
+Path      : artifacts-export/v2/manifest.json
+```
+
+### Anvil deploy + verify (`--rpc-url local`, chain **31337**)
+
+Deploy (`forge script script/DeployProtocolV2.s.sol --rpc-url local --broadcast --start-fresh`):
+
+Exit code: **0**
+
+```text
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+Deployed contracts (chain 31337):
+  AegoraRegistry          0xfDe56353708d4332DC6Bc423492EC626b6FC13E2
+  AegoraEvidenceRegistry  0xdAc3dE16B3316da4b519339c2CCEe6DE1717DAD9
+  AegoraPaymentManager    0xf7E4c06E915e18e03f1fb1CB174E6cad119160b7
+  AegoraSpendVault        0xa5ea8972715b9ad8Ec28EF473ea0D3187B2a7D6b
+  AegoraEscrowHook        0x084bf1eD67205bE1EaDd79dD2f06445cf792FBDd
+  Aegora7702Executor      0x7B602Cb71D5c65cd89cbFb95d4062722F1714a86
+  AegoraPolicyModule      0x4eF27e73039252A402D08Dc766feF55BE8ea136C
+```
+
+Verify (`$env:MANIFEST_PATH='deployments/anvil-31337.json'; forge script script/VerifyDeployment.s.sol --rpc-url local`):
+
+Exit code: **0** (no failure lines logged; script completed with `Script ran successfully.`).
+
+### Other CI gates (same session)
+
+| Command | Exit code |
+| --- | ---: |
+| `forge build --sizes` | 0 |
+| `forge fmt --check` | 0 |
+| `npm run export:abis` + `git diff --exit-code artifacts-export/v2` | 0 |

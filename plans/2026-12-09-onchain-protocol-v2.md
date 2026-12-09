@@ -60,6 +60,16 @@ The spec leaves these points contradictory or underspecified. This plan resolves
 7. **Stuck submitted escrows.** An escrow that is `Submitted` and never released or disputed would lock funds forever. Resolution (decision for user review): `refundExpired` also accepts `Submitted` escrows once `block.timestamp > deadline + 7 days`. Disputed escrows are unaffected.
 8. **Pause and revocation.** The spec makes `revoke` and the revocation transitions `whenNotPaused`, which would stop the kill switch from working during a pause. Resolution: revocation actions (`PaymentManager.revoke`, `Registry.setAgentStatus(..., Revoked)`, `Registry.setProviderStatus(..., Revoked)`, `Registry.revokePolicy`, `SpendVault.revokeAgent`) are never paused-gated. All other writes are paused-gated.
 9. **Deployment manifest.** The spec's `deploymentTransactions` cannot be filled from inside a Foundry script. Resolution: the manifest records addresses, roles, allowlists and `deployedAt`. Transaction hashes live in Foundry's `broadcast/` logs and the manifest points there.
+10. **`enforceVaultOnly` funding.** A literal reading of §4.7 would block all `approve` calls when `enforceVaultOnly` is true, making vault funding impossible. Resolution: when `enforceVaultOnly` is true, `approve(spendVault, x)` remains allowed up to `hardLimitBaseUnits` (uncounted); direct `transfer` and `approve` to any other spender revert `VaultOnlyEnforced`.
+11. **Executor registry (fail-closed).** Spec §4.6 treated Registry as optional. Resolution: `Aegora7702Executor` requires a non-zero Registry address and enforces Registry agent-status and policy checks on every session call; `target == address(this)` is rejected; `transferFrom` cannot be configured as a session selector; token sessions require a non-zero recipient.
+
+**Open / known (not resolved by implementation):**
+
+- **A (spec decision):** No cumulative native-value cap for session keys. Options: add `maxCumulativeNativeValue` to session config, or document owner-only discipline.
+- **B (policy decision):** A de-listed hook cannot refund open escrows through `refundFromHook` because `isHookAllowed` is checked at refund time. Options: never de-list a hook with open escrows, or track hooks that have settled payments and allow refunds from them.
+- **C (known limitation):** `AegoraPolicyModule.onUninstall` does not clear daily limits or spend counters; reinstall inherits them.
+- **D (known limitation):** The policy module binds only compliant ERC-7579 accounts that install the hook; non-compliant accounts can skip enforcement (product claims must say so).
+- **E (known limitation):** The invariant handler's `revokeAgent` and `pauseAgent` are sticky, so many fuzzed calls revert after the first revoke; invariants still hold but coverage is lower than call counts suggest (fix with a second handler configuration).
 
 ---
 

@@ -187,7 +187,7 @@ bytes32 public constant PAYMENT_APPROVAL_TYPEHASH = keccak256(
   - Confirms `Authorized`, not expired, `chainId == block.chainid`, and exact match on `agentId`, `payTo`, `asset`, `amountBaseUnits`, `hook`, `hookDataHash`.
   - Re-verifies live Registry state: agent still `Active`, provider still `Active` with matching `payTo`, asset still allowed, hook still allowed (if non-zero), policy still active/matching, and `amountBaseUnits <= hardLimitBaseUnits`.
   - Sets `status = Consumed`, `consumedAt = uint64(block.timestamp)`, emits `AuthorizationConsumed`.
-- `revoke(bytes32 paymentId)` (`AUTHORIZER_ROLE` or `PAUSER_ROLE`, `whenNotPaused`): marks an unconsumed `Authorized` record `Revoked`.
+- `revoke(bytes32 paymentId)` (`AUTHORIZER_ROLE` or `PAUSER_ROLE`; **not** pause-gated — implementation gap 8): marks an unconsumed `Authorized` record `Revoked`.
 - `isReadyForSettlement(...) external view returns (bool)` and `hashPaymentApproval(AuthorizationParams calldata params) external view returns (bytes32)`.
 
 ---
@@ -272,7 +272,7 @@ struct SessionKey {
     bool active;
     uint64 epoch;
     bytes32 agentId;
-    address registry;           // optional: if non-zero, requires agent Active in AegoraRegistry
+    address registry;           // required (gap 11): agent Active + policy checks on every session call
     address target;
     bytes4 selector;
     address allowedRecipient;   // optional for ERC-20 transfer/approve: address(0) = unrestricted target recipient
@@ -292,7 +292,7 @@ struct SessionKey {
 - `execute(address target, uint256 value, bytes calldata data)` & `executeBatch(Call[] calldata calls)`:
   - If `msg.sender == address(this)`, executes directly.
   - Otherwise validates `key.active`, `key.epoch == sessionEpoch`, `validAfter <= block.timestamp <= validUntil`, `target == key.target`, `selector == key.selector`, `value <= key.maxNativeValuePerCall`.
-  - If `key.registry != address(0)`: requires `IAegoraRegistry(key.registry).getAgent(key.agentId).status == Active` AND `isPolicyActive(key.agentId)`.
+  - Requires non-zero `key.registry` (gap 11): `IAegoraRegistry(key.registry).getAgent(key.agentId).status == Active` AND `isPolicyActive(key.agentId)`; rejects `target == address(this)`; cannot configure `transferFrom` as a session selector; token sessions require non-zero `allowedRecipient`.
   - If `selector == IERC20.transfer.selector` (`0xa9059cbb`) or `IERC20.approve.selector` (`0x095ea7b3`): requires `data.length >= 68`, decodes `(address to, uint256 amount)`:
     - If `key.allowedRecipient != address(0)`: requires `to == key.allowedRecipient`.
     - Requires `amount <= key.maxTokenAmountPerCall` and `key.cumulativeTokenSpent + amount <= key.maxCumulativeTokenAmount`.
@@ -328,7 +328,7 @@ struct AccountConfig {
    - Decodes execution target & calldata from standard ERC-7579 `execute(bytes32 mode, bytes executionCalldata)` single-call mode (`0x00...`) — rejects batch/delegatecall modes fail-closed (`ModeNotSupported`).
    - **Path A — Funding `config.spendVault` (`deposit(agentId, asset, amount)`):** Allowed if `target == config.spendVault`, `selector == AegoraSpendVault.deposit.selector`, `depositAgentId == config.agentId`, and `registry.isAssetAllowed(asset)` is true. Returns `abi.encode(false, address(0), uint256(0), uint256(0))`. (This is the mandatory path for payments above `autonomousLimitBaseUnits` or requiring EIP-712 human approval / escrow.)
    - **Path B — Direct ERC-20 `transfer(to, amount)` or `approve(spender, amount)`:**
-     - Reverts if `config.enforceVaultOnly` is true (`VaultOnlyEnforced`).
+     - Reverts if `config.enforceVaultOnly` is true (`VaultOnlyEnforced`), **except** `approve(spendVault, x)` remains allowed up to `hardLimitBaseUnits` and is not counted against the daily cap (gap 10).
      - Requires `registry.isAssetAllowed(target)`.
      - Loads `AgentAssetLimit` for `(agentId, target)`: requires `configured == true`, `amount <= hardLimitBaseUnits`, AND `amount <= autonomousLimitBaseUnits` (explicitly blocks infinite `type(uint256).max` approvals and forces any spend above `autonomousLimit` through `SpendVault` + `PaymentManager` EIP-712 approval!).
      - Enforces smart-account daily cap: `_dailySpent[account][target][day] + amount <= _dailyLimits[account][target]`.
