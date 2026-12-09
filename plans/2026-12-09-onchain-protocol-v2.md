@@ -203,7 +203,7 @@ Create `c:\Users\User\aegora-docs\adr\0014-onchain-protocol-v2.md` with this con
 # ADR-0014: On-Chain Protocol V2 — Pure Foundry + Slither and Modular Multi-Asset Contracts
 
 - Status: Proposed (becomes Accepted when `feat/protocol-v2` is merged)
-- Date: 2026-12-10
+- Date: 2026-12-09
 - Related: [ADR-0002](0002-hybrid-onchain-offchain.md), [ADR-0010](0010-controlled-signer-payment-enforcement.md), [ADR-0011](0011-sync-lifecycle-to-registry.md)
 - Spec: `specs/2026-12-09-onchain-protocol-v2-design.md`
 - Plan: `plans/2026-12-09-onchain-protocol-v2.md`
@@ -6035,7 +6035,7 @@ git commit -m "docs(v2): Base Sepolia deployment runbook (human-gated)"
 | §2 Evidence and receipts (keyed + Merkle) | Task 6 |
 | §2 Hooks and escrow | Task 10 |
 | §2 Multi-asset and Base Sepolia | Tasks 13, 21 |
-| §3 Topology and role matrix | Task 13 (`_assertSeparation`, verification); Task 13 must extend the verifier to every spec §3 row before it is marked done |
+| §3 Topology and role matrix | Task 13 verifier steps 3, 3b and 3c: role separation, pairwise-distinct operational holders, deployer hand-off |
 | §4.1 Registry | Tasks 4–5 |
 | §4.2 Evidence Registry | Task 6 |
 | §4.3 PaymentManager | Task 7 |
@@ -6050,7 +6050,7 @@ git commit -m "docs(v2): Base Sepolia deployment runbook (human-gated)"
 | §6 CI pipeline | Task 18 |
 | §7 Non-goals | Not implemented; no task |
 
-Known gaps this check found and the plan addresses: the verifier in Task 13 checks only a subset of the role matrix (flagged in Task 13 Step 4), and the spec's `refundExpired` and vault-funding behavior were ambiguous (resolved gaps 1 and 7).
+Known gaps this check found and the plan addresses: the Task 13 verifier originally covered only part of the role matrix. Steps 3b and 3c now cover pairwise-distinct operational holders and the deployer hand-off. Unlisted grants cannot be enumerated without `AccessControlEnumerable`, so Task 13 Step 4 states that limit. The spec's `refundExpired` and vault-funding behavior were ambiguous (resolved gaps 1 and 7; gap 7 is accepted by the user).
 
 ---
 
