@@ -33,14 +33,20 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 
 - **A (RESOLVED in code, `6f48ced`):** No cumulative native-value cap across session-key calls.
 - **B (RESOLVED in code, `cf84e84`):** De-listed hooks cannot `refundFromHook` for open escrows.
+- **C (RESOLVED in code, `16263cb`):** A reinstalled policy module inherited the previous daily limit and same-day spend. Fixed with a per-account install epoch.
+- **E (RESOLVED in code, `b060a6a`):** The invariant handler stayed stuck after a revoke or pause. Fixed by rotating to a fresh agent, with a deterministic regression test.
+- **G (RESOLVED in code, `8875da3`):** Line-ending drift between CRLF working copies and LF index blobs. `.gitattributes` enforces LF.
+- **H (RESOLVED in code, `ae9303f`):** The deploy script imported `MockERC20` from `test/`. The mock now lives in `script/mocks/`.
 
-**Open items (require decisions before mainnet-like use):** Items **C**–**I** below (unchanged). **A** and **B** are resolved in code; see Post-review decisions.
+**Open items (require decisions before mainnet-like use):** **D**, **F**, and **I** below. **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code; see Post-review decisions.
 
 **Known limitations:**
 
-- **C:** `AegoraPolicyModule.onUninstall` does not reset daily/spend counters.
+- **C (residual):** The account owner can reset its own daily window by uninstalling and reinstalling the hook. Agents cannot trigger module lifecycle calls. See Post-review decisions.
 - **D:** Policy enforcement applies only to ERC-7579 accounts that install the hook.
-- **E:** Invariant handler sticky revoke/pause reduces effective fuzz coverage.
+- **E (residual):** Under fuzzing, `deposit` still succeeds on about 48% of attempts, so funding paths are less exercised than settlement paths.
+- **F:** `foundry.lock` is untracked because its keys are Windows paths. Decide whether to commit a path-normalized lockfile before relying on CI reproducibility.
+- **I:** `deployments/anvil-31337.json` and `.superpowers/` are gitignored by design. Manifests for public networks are committed only after the runbook passes.
 
 ## Consequences
 
@@ -50,7 +56,7 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 
 ## Post-review decisions
 
-A whole-branch review at commit `6650ca9` on `feat/protocol-v2` was classified **MERGE-READY** with 0 must-fix items; open items **A** and **B** were **ACCEPTABLE-WITH-DOCUMENTATION** for testnet. The protocol owner then chose to fix **A** and **B** in code. A delta review at `884260e` found no new must-fix items.
+A whole-branch review at commit `6650ca9` on `feat/protocol-v2` was classified **MERGE-READY** with 0 must-fix items; open items **A** and **B** were **ACCEPTABLE-WITH-DOCUMENTATION** for testnet. The protocol owner then chose to fix **A** and **B** in code. A delta review at `884260e` found no new must-fix items. A second read-only delta review at `860c922`, covering `16263cb`, `b060a6a`, `8875da3` and `ae9303f`, also found no must-fix items. Its two documentation findings (this ADR and `ARCHITECTURE.md` still listing C as open; spec §4.7 storage missing the epoch) are fixed in this revision.
 
 ### A (native session cap) — `6f48ced`
 
@@ -64,7 +70,25 @@ The vault records `_hookSettled[hook] = true` only after `onSettled` succeeds in
 
 A compromised hook that was de-listed can still credit balances, up to what it actually transfers into the vault. De-listing no longer cuts the refund path. The emergency stop for new settlements is pausing the escrow hook and de-listing it so `executePayment` rejects it. Pausing does not block refunds (gap 8).
 
-Open items **C**, **D**, **E**, **F**, **G**, **H**, **I**, and the no-audit statement are unchanged. **E** is still the sticky invariant handler. **G** is still line endings. This branch was **not** audited.
+### C (policy module reinstall) — `16263cb`
+
+`AegoraPolicyModule` keeps `_installEpoch[account]`, bumped on every successful `onInstall`. Daily limits and spend are keyed by `(account, epoch, asset[, day])`, so a reinstall starts with a zero limit and zero spend until the account calls `setDailyLimit` again. `onUninstall` still clears only `_configs`; prior-epoch storage becomes unreachable. Regression tests: `test_reinstallDoesNotInheritDailyLimit`, `test_reinstallResetsDailySpend`, `test_reinstallEpochIsolatesAccounts`. Removing the increment makes the first test fail.
+
+**Residual trade-off (C):** `onInstall`, `onUninstall` and `setDailyLimit` run only with `msg.sender == account`. Module management is gated by the smart account's own authority, which is the account owner's control, not an agent's. An owner who uninstalls and reinstalls the hook opens a fresh daily window and can spend up to a newly set limit the same calendar day. The agent-facing cap is unaffected. If the threat model requires a cap that survives owner reinstall, that needs a separate decision.
+
+### E (invariant handler) — `b060a6a`
+
+After a successful `revokeAgent` or `pauseAgent`, the handler rotates to a freshly registered agent, so later fuzz calls still exercise settlement. Measured under `FOUNDRY_PROFILE=ci`: `deposit` success ratio 4.8% → 48.0%; `execute` 51.7% → 65.2%; `withdraw` 1 attempt → 18 of 18 succeeded; `pauseAgent` 0 → 5. Regression test `test_handlerKeepsSettlingAfterRevoke` requires at least 15 of 20 post-revoke settlements to succeed; with rotation disabled it fails at 0. Deposit success is still below 50%, so this is an improvement, not full coverage.
+
+### G (line endings) — `8875da3`
+
+`.gitattributes` sets `* text=auto eol=lf` and marks common image and PDF extensions as binary. Before this change, two `src` files had CRLF working copies against LF index blobs, which made `forge fmt --check` fail. `git ls-files --eol` now shows no `i/crlf` or `i/mixed` text files.
+
+### H (deploy script imports) — `ae9303f`
+
+`MockERC20` moved from `test/mocks/` to `script/mocks/` with `git mv`; the contract is unchanged. `DeployProtocolV2.s.sol` imports only from `./mocks/` now, so the production deploy script no longer depends on test code. Local Anvil mocks still come from the same contract.
+
+Open items **D**, **F**, and **I** are unchanged. This branch was **not** audited.
 
 ## Alternatives considered
 
@@ -74,9 +98,9 @@ Open items **C**, **D**, **E**, **F**, **G**, **H**, **I**, and the no-audit sta
 
 ## Verification
 
-Recorded **2026-12-10** on `aegora-contracts` branch `feat/protocol-v2`. Verification commands were run against contract sources at **`884260e`** (`chore(v2): regenerate ABI export and gas snapshot after Tasks 22-25`). Open items **A** and **B** are resolved in code (`6f48ced`, `cf84e84`). Contracts are unaudited. No Base Sepolia broadcast was performed.
+Recorded **2026-12-09** on `aegora-contracts` branch `feat/protocol-v2` at HEAD **`860c922`** (`chore(v2): regenerate gas snapshot after policy epoch, invariant rotation and script mock move`). The last source commit is `ae9303f`; `860c922` changes only `.gas-snapshot`. Open items **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code (`6f48ced`, `cf84e84`, `16263cb`, `b060a6a`, `8875da3`, `ae9303f`). Contracts are unaudited. No Base Sepolia broadcast was performed.
 
-Observed at `884260e`: `forge build` exit **0**; `forge fmt --check` exit **0**; `FOUNDRY_PROFILE=ci forge test`: **186 passed**, 0 failed; `forge snapshot --check` exit **0**; `node scripts/export-abis.mjs` then `git diff --exit-code artifacts-export/v2` exit **0**; Slither **0.11.0** `slither . --config-file slither.config.json --fail-medium` exit **0** (47 contracts, 95 detectors, **18** results; `reentrancy-benign` on `_hookSettled` suppressed per `slither-triage.md`); `forge build --sizes`: every contract under EIP-170; largest **AegoraPaymentManager** at **9,669** bytes.
+Observed at `860c922`: `forge build` exit **0**; `forge build --sizes`: every contract under EIP-170, largest **AegoraPaymentManager** at **9,669** bytes and **AegoraPolicyModule** at **5,390**; `forge fmt --check` exit **0**; `FOUNDRY_PROFILE=ci forge test`: **190 passed**, 0 failed; `forge snapshot --check` exit **0**; `node scripts/export-abis.mjs` then `git diff --exit-code artifacts-export/v2` exit **0**; Slither **0.11.0** `slither . --config-file slither.config.json --fail-medium` exit **0** (47 contracts, 95 detectors, **18** results; `reentrancy-benign` on `_hookSettled` suppressed per `slither-triage.md`).
 
 ### `forge --version`
 
@@ -90,7 +114,7 @@ Build Profile: build
 ### `FOUNDRY_PROFILE=ci forge test` (final summary line)
 
 ```text
-186 passed, 0 failed
+190 passed, 0 failed
 ```
 
 ### Slither (`slither . --config-file slither.config.json --fail-medium`)
@@ -105,7 +129,7 @@ INFO:Slither:. analyzed (47 contracts with 95 detectors), 18 result(s) found
 
 ```text
 Algorithm : SHA256
-Hash      : 24D8565D3FA30E3E17587FA0A3B965EDBB6E390D018C4EEDCC613EE589361D50
+Hash      : B2475092A8B32EC8569A9EE6B7C835D26B6157352ADE9B8C846439D2D5FD1937
 Path      : .gas-snapshot
 ```
 
@@ -118,6 +142,8 @@ Path      : artifacts-export/v2/manifest.json
 ```
 
 ### Anvil deploy + verify (`--rpc-url local`, chain **31337**)
+
+This broadcast predates `16263cb` and `ae9303f` and was not repeated in this revision. The deploy and verify path is exercised in-process by `test/integration/DeploymentVerification.t.sol` in the 190-test run above, which checks wiring, role separation and the hook allowlist after `DeployProtocolV2.s.sol`.
 
 Deploy (`forge script script/DeployProtocolV2.s.sol --rpc-url local --broadcast --start-fresh`):
 

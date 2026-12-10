@@ -323,8 +323,10 @@ struct AccountConfig {
 }
 ```
 - Smart account configures per-asset daily caps via `setDailyLimit(address asset, uint256 limit)` (callable by the smart account itself, `msg.sender`).
-- Tracks `mapping(address account => mapping(address asset => uint256)) private _dailyLimits;`
-- Tracks `mapping(address account => mapping(address asset => mapping(uint256 day => uint256))) private _dailySpent;`
+- Tracks `mapping(address account => uint64) private _installEpoch;`, incremented on every successful `onInstall`.
+- Tracks `mapping(address account => mapping(uint64 epoch => mapping(address asset => uint256))) private _dailyLimits;`
+- Tracks `mapping(address account => mapping(uint64 epoch => mapping(address asset => mapping(uint256 day => uint256)))) private _dailySpent;`
+- Every read and write of the daily limit and spend uses the account's current install epoch, so a reinstall starts from a zero limit and zero spend (open item C, resolved in `16263cb`). `onUninstall` clears `_configs` only; prior-epoch entries become unreachable.
 
 #### `preCheck` & `postCheck` Enforcement
 1. `preCheck(address msgSender, uint256 msgValue, bytes calldata msgData) external returns (bytes memory hookData)`:
