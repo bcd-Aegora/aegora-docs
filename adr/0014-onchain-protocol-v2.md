@@ -48,7 +48,7 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 - **F (decided 2026-12-10: stays untracked):** `foundry.lock` is untracked because its keys are Windows paths. CI does not read it: submodule gitlinks pin the dependency SHAs. Revisit if reproducible lockfiles are needed on Linux.
 - **I:** `deployments/anvil-31337.json` and `.superpowers/` are gitignored by design. Manifests for public networks are committed only after the runbook passes.
 - **R (residual, backend-enforced):** `requiresApproval` is set by the backend from its stored decision. The chain forces approvals only by amount (`amount > autonomousLimitBaseUnits`). A compromised authorizer or backend can therefore authorize a payment that policy marked REVIEW as autonomous, as long as the amount is under the autonomous limit. Mitigation: the authorizer cannot edit limits or approver sets. An on-chain approval-required flag is the follow-up, as agreed when the backend integration was planned.
-- **S (residual):** The per-asset deposit cap compares the vault's raw token balance, so a direct token transfer to the vault counts toward the cap and can block deposits until the timelocked admin raises it. Donated tokens cannot be withdrawn because there is no sweep, and the cost falls on the donor. The fix is accounted-TVL tracking, which is deferred. Found by the rc2 security review on 2026-12-10.
+- **S (residual):** The per-asset deposit cap compares the vault's raw token balance, so a direct token transfer to the vault counts toward the cap and can block deposits until the timelocked admin raises it. Donated tokens cannot be withdrawn because there is no sweep, and the cost falls on the donor. Accepted for testnet on 2026-12-10. It must be fixed before any mainnet use; the fix is accounted-TVL tracking. Found by the rc2 security review.
 
 ## Consequences
 
@@ -108,7 +108,7 @@ A security review of `7e63ce7` and `f3815eb` (2026-12-10) found no critical or h
 
 - **Zero role addresses:** `DeployProtocolV2` reverts with `ZeroRoleAddress(role)` before it broadcasts, if any of the eight role addresses is zero. Before this, a zero `ADMIN_ADDRESS` became the timelock's only proposer and executor, and the deployer then renounced admin, so governance was bricked. Tests: `test_deployRefusesZeroAdmin`, `test_deployRefusesZeroDisputeResolver`.
 - **Timelock hand-off check:** `VerifyDeployment` reports `TimelockController lacks DEFAULT_ADMIN_ROLE on <contract>` for any of the five core contracts. Before this, verification passed a broken hand-off as long as the deployer's admin was gone. Test: `test_verifyDetectsTimelockWithoutAdminOnRegistry`.
-- **Residual S (deposit cap on raw balance):** a real griefing path, deferred. See Known limitations.
+- **Residual S (deposit cap on raw balance):** a griefing path accepted for testnet and to be fixed before mainnet. See Known limitations.
 
 Not yet verified by the verifier: the timelock's minimum delay and its proposer and executor holders. The manifest does not record them. This is a follow-up.
 
@@ -182,7 +182,7 @@ TimelockController      0x705c751258be0c761f76e2d1E83520E34b4bAf70
 
 Verify (`MANIFEST_PATH=deployments/anvil-31337.json forge script script/VerifyDeployment.s.sol --rpc-url local`): exit **0**, `Script ran successfully`, no failure lines.
 
-Backend cross-check (`aegora-backend`, `RUN_CHAIN_V2_INTEGRATION=1 npm run test:integration:v2`): **13/13 pass** at rc2 (`7c92e96`, on the earlier chain). **Not re-run at rc3:** the test accounts on the fresh chain need funding first, so this is pending.
+Backend cross-check (`aegora-backend`, `RUN_CHAIN_V2_INTEGRATION=1 npm run test:integration:v2`): **13/13 pass** at rc3 (`2a8ca1f`) on the fresh chain, after funding the local test accounts. rc2 (`7c92e96`) also passed 13/13 on the earlier chain.
 
 ### Other CI gates (same session)
 
