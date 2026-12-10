@@ -7,8 +7,8 @@
 | Item | Value |
 | --- | --- |
 | Repository | `aegora-contracts` |
-| Branch | `feat/protocol-v2` (not pushed, not merged) |
-| Tag | `v2.0.0-rc3` (annotated, local only) |
+| Branch | `main` (merged from `feat/protocol-v2` via PR #2, merge commit `0098d1b`; branch deleted) |
+| Tag | `v2.0.0-rc3` (annotated, local only until tagged on origin) |
 | Commit | `2a8ca1f` (rc3). `src/` is identical to rc2 (`7e63ce7`). Commits after rc2 are `f3815eb` (tests), `7c92e96` (docs) and `2a8ca1f` (deploy-script guard and tests). None changes a file under `src/` or the ABI export. |
 | Source tree | `src/`, `foundry.toml`, `remappings.txt` and `.gitattributes` as of `v2.0.0-rc2`, unchanged at rc3. `script/` as of `v2.0.0-rc3`. This supersedes the `rc1` source (`860c922`), which lacked ERC-1271 approvals, the vault TVL cap and the admin timelock. |
 | Compiler | solc `0.8.28`, optimizer on, 200 runs, `via_ir = true` (`foundry.toml`) |
