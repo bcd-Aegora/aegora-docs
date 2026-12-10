@@ -38,14 +38,14 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 - **G (RESOLVED in code, `8875da3`):** Line-ending drift between CRLF working copies and LF index blobs. `.gitattributes` enforces LF.
 - **H (RESOLVED in code, `ae9303f`):** The deploy script imported `MockERC20` from `test/`. The mock now lives in `script/mocks/`.
 
-**Open items (require decisions before mainnet-like use):** **D**, **F**, and **I** below. **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code; see Post-review decisions.
+**Open items (require decisions before mainnet-like use):** **D** and **I** below. **F** was decided as untracked on 2026-12-10. **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code; see Post-review decisions.
 
 **Known limitations:**
 
 - **C (residual):** The account owner can reset its own daily window by uninstalling and reinstalling the hook. Agents cannot trigger module lifecycle calls. See Post-review decisions.
 - **D:** Policy enforcement applies only to ERC-7579 accounts that install the hook. Product copy must say "compliant ERC-7579 accounts" (audit package §6).
 - **E (residual):** Under fuzzing, `deposit` still succeeds on about 48% of attempts, so funding paths are less exercised than settlement paths.
-- **F:** `foundry.lock` is untracked because its keys are Windows paths. Decide whether to commit a path-normalized lockfile before relying on CI reproducibility. CI does not read it: submodule gitlinks pin the dependency SHAs.
+- **F (decided 2026-12-10: stays untracked):** `foundry.lock` is untracked because its keys are Windows paths. CI does not read it: submodule gitlinks pin the dependency SHAs. Revisit if reproducible lockfiles are needed on Linux.
 - **I:** `deployments/anvil-31337.json` and `.superpowers/` are gitignored by design. Manifests for public networks are committed only after the runbook passes.
 - **R (residual, backend-enforced):** `requiresApproval` is set by the backend from its stored decision. The chain forces approvals only by amount (`amount > autonomousLimitBaseUnits`). A compromised authorizer or backend can therefore authorize a payment that policy marked REVIEW as autonomous, as long as the amount is under the autonomous limit. Mitigation: the authorizer cannot edit limits or approver sets. An on-chain approval-required flag is the follow-up, as agreed when the backend integration was planned.
 
@@ -99,7 +99,7 @@ Commit `7e63ce7` landed after the last ledger entry (`860c922`) and had no delta
 
 Test follow-up in `f3815eb`: six tests for the new entry point (autonomous path with no approvers, `UnexpectedApprovals`, threshold shortfall, out-of-order approvers, non-approver signer, zero-address approver). Before this, the entry point's threshold, membership and ordering branches had no direct tests. Residual **R** is recorded under Known limitations.
 
-Open items **D**, **F**, and **I** are unchanged. This branch was **not** audited.
+Open items **D** and **I** are unchanged; **F** is decided (untracked). This branch was **not** audited.
 
 ## Alternatives considered
 
