@@ -1,6 +1,6 @@
 # Invite email via Mailgun
 
-Decision: [ADR-0013](../adr/0013-workspace-invite-email-via-ses.md). Invite email is **off by default** (`INVITE_EMAIL_ADAPTER=disabled`); the console then shows a copyable invite message instead. The SES setup is in [INVITE_EMAIL_SES.md](INVITE_EMAIL_SES.md) if we switch.
+Decision: [ADR-0013](../adr/0013-workspace-invite-email-via-ses.md). Invite email is **off by default** (`INVITE_EMAIL_ADAPTER=disabled`); the console then shows a copyable invite message instead.
 
 ## Turn it on (when your domain is ready)
 
@@ -25,5 +25,7 @@ Decision: [ADR-0013](../adr/0013-workspace-invite-email-via-ses.md). Invite emai
 - `sent` = Mailgun accepted the message, not delivered. Invites can land in spam; the console keeps the copy-message fallback.
 - Failure never blocks adding the member (`failed` is shown and the owner copies the message).
 - Cap: 20 invite emails per workspace per rolling 24 hours; more members can still be added, but the email is skipped.
-- Logs record only the error class or HTTP status. Recipient addresses and the key are never logged.
-- Not built yet: bounce/complaint handling (Mailgun webhooks), outbox/retry, per-user rate limits (see ADR trade-offs).
+- The email links to `<CONSOLE_BASE_URL>/login?next=/overview?invited=1`, the same Invite-first link as the console's copy message, so a sign-in with the wrong email shows "no invite found" instead of offering to create a workspace.
+- The console shows the outcome after an add: `sent` (emailed, may land in spam), `failed` (member saved, copy the message) or `skipped` (email off or cap reached, copy the message).
+- Each send logs one line `{"event":"membership.invite_email","workspaceId":...,"outcome":...}` for monitoring. Logs record only the error class or HTTP status otherwise. Recipient addresses and the key are never logged.
+- Not built yet: bounce/complaint handling (Mailgun webhooks), outbox/retry, per-user rate limits, and a durable send log (the cap counts current membership rows, so removing and re-adding members is not counted twice; see ADR trade-offs).
