@@ -184,11 +184,13 @@ AEGORA_API_BASE_URL=http://localhost:4000
 NEXT_PUBLIC_API_BASE_URL=http://localhost:4000
 ```
 
-Include `email` in the Auth0 access token so pending email members can bind on first login.
+Include `email` **and** `email_verified` in the Auth0 access token so pending email members can bind on first login.
 
-### Access-token `email` claim (Auth0 Action)
+The API trusts the token email **only when `email_verified === true`** (aegora-backend #29). Without `email_verified`, users still sign in, but the API drops the email: pending invites never activate and new workspace owners are stored without an email. This stops someone who self-registers an address they don't own (Auth0 database connections allow unverified sign-ups by default) from claiming that person's invite.
 
-1. Auth0 Dashboard → **Actions → Library → Build Custom** → trigger **Login / Post Login**.
+### Access-token `email` / `email_verified` claims (Auth0 Action)
+
+1. Auth0 Dashboard → **Actions → Library → Build Custom** → trigger **Login / Post Login**. (If you already have the older email-only Action, edit it instead of adding a second one.)
 2. Paste:
 
 ```js
@@ -196,12 +198,16 @@ exports.onExecutePostLogin = async (event, api) => {
   const email = event.user.email;
   if (email) {
     api.accessToken.setCustomClaim("email", email);
+    // Must be the boolean true for the API to trust the email; anything else is treated as unverified.
+    api.accessToken.setCustomClaim("email_verified", event.user.email_verified === true);
   }
 };
 ```
 
-3. **Actions → Flows → Login** → add the action to the flow → Deploy.
-4. Confirm the API identifier `aegora-api` is requested (`OIDC_AUDIENCE`) so the access token is a JWT your API verifies with JWKS.
+3. **Deploy** the Action, then **Actions → Triggers → post-login** → make sure it is in the flow → **Apply**.
+4. Confirm the API identifier `aegora-api` is requested (`OIDC_AUDIENCE`) so the access token is a JWT your API verifies with JWKS. Plain (un-namespaced) claim names are accepted on access tokens for your own API audience; Auth0 silently drops them only on its own APIs (e.g. the Management API).
+5. Verify: sign in, copy the access token from the BFF session (or the Auth0 **Test** tab of the Action) and decode it, e.g. on jwt.io. You should see `"email": "…"` and `"email_verified": true`.
+6. Database (email/password) users get `email_verified: true` only after clicking Auth0's verification email. Keep **Branding → Email Templates → Verification Email** enabled. Social connections (Google, Microsoft) usually arrive already verified.
 
 ## 3. Backend `.env`
 
@@ -219,8 +225,8 @@ For SSO smoke against the API, the backend must have `JWT_ISSUER` set. Demo forc
 **Product path (slice C):** after SSO, the console loads `GET /v1/workspaces`.
 
 - If you have no memberships, you see the empty state and can **Create workspace** (you become OWNER).
-- Owners manage people under **Settings → Members** (email and/or Auth0 `sub`).
-- Email-only adds stay pending until that person signs in with a matching email claim.
+- Owners invite people by email under **Settings → Members**. Adding by Auth0 `sub` was removed (aegora-backend #27): it granted access at once without IdP verification.
+- Invites stay pending until that person signs in with a matching, **verified** email claim.
 
 **Local shortcut (opt-in):** set `AEGORA_CLAIM_DEMO_WORKSPACE=1` on the frontend (non-production only). The SSO callback then calls `POST /v1/dev/claim-demo-workspace`, which upserts OWNER on `ws_demo` for your Auth0 `sub`. **Default is off** so local OIDC matches production: zero memberships → empty state → **Create workspace**. Production never auto-claims.
 
@@ -264,7 +270,7 @@ DO UPDATE SET role = EXCLUDED.role;
 | `/login?error=oidc` after Auth0 | Callback URL mismatch, wrong secret, or PKCE/state cookie lost |
 | API 401 Invalid bearer | `JWT_ISSUER` / trailing slash mismatch, or missing `OIDC_AUDIENCE` so Auth0 issued an opaque/id-style token |
 | API 403 WORKSPACE_ACCESS_DENIED | Membership row missing for Auth0 `sub` (create workspace, or set `AEGORA_CLAIM_DEMO_WORKSPACE=1` for local smoke) |
-| Pending email never activates | Access token lacks `email` claim |
+| Pending email never activates | Access token lacks `email`, lacks `email_verified`, or `email_verified` is not `true` (user hasn't clicked Auth0's verification email) |
 | Still see SSO only | `AEGORA_FORCE_DEMO` not `1`, or Next not restarted |
 | Still see demo forms during SSO smoke | `AEGORA_FORCE_DEMO=1` still set — set `0` and restart |
 
