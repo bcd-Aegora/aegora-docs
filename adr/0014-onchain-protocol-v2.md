@@ -48,12 +48,13 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 - **F (decided 2026-12-10: stays untracked):** `foundry.lock` is untracked because its keys are Windows paths. CI does not read it: submodule gitlinks pin the dependency SHAs. Revisit if reproducible lockfiles are needed on Linux.
 - **I:** `deployments/anvil-31337.json` and `.superpowers/` are gitignored by design. Manifests for public networks are committed only after the runbook passes.
 - **R (residual, backend-enforced):** `requiresApproval` is set by the backend from its stored decision. The chain forces approvals only by amount (`amount > autonomousLimitBaseUnits`). A compromised authorizer or backend can therefore authorize a payment that policy marked REVIEW as autonomous, as long as the amount is under the autonomous limit. Mitigation: the authorizer cannot edit limits or approver sets. An on-chain approval-required flag is the follow-up, as agreed when the backend integration was planned.
+- **S (residual):** The per-asset deposit cap compares the vault's raw token balance, so a direct token transfer to the vault counts toward the cap and can block deposits until the timelocked admin raises it. Donated tokens cannot be withdrawn because there is no sweep, and the cost falls on the donor. The fix is accounted-TVL tracking, which is deferred. Found by the rc2 security review on 2026-12-10.
 
 ## Consequences
 
 - Positive: audit-standard tooling (fuzz, stateful invariants, gas snapshots, static analysis); deterministic addresses; explicit role separation checked by a verification script.
 - Negative: V1 Hardhat tests must be re-expressed in Solidity; the backend keeps vendored V1 ABIs until Sub-Project 2.
-- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes. The audit scope, threat model and evidence set are in `engineering/PROTOCOL_V2_AUDIT_PACKAGE.md`, pinned to the release candidate tag `v2.0.0-rc2` (contracts commit `7e63ce7`).
+- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes. The audit scope, threat model and evidence set are in `engineering/PROTOCOL_V2_AUDIT_PACKAGE.md`, pinned to the release candidate tag `v2.0.0-rc3` (contracts commit `2a8ca1f`).
 
 ## Post-review decisions
 
@@ -101,6 +102,18 @@ Test follow-up in `f3815eb`: six tests for the new entry point (autonomous path 
 
 Open items **D** and **I** are unchanged; **F** is decided (untracked). This branch was **not** audited.
 
+### rc3 (`2a8ca1f`, tag `v2.0.0-rc3`)
+
+A security review of `7e63ce7` and `f3815eb` (2026-12-10) found no critical or high issues. Three findings were checked against the code. Two are fixed in `2a8ca1f`, which changes `script/` and tests only:
+
+- **Zero role addresses:** `DeployProtocolV2` reverts with `ZeroRoleAddress(role)` before it broadcasts, if any of the eight role addresses is zero. Before this, a zero `ADMIN_ADDRESS` became the timelock's only proposer and executor, and the deployer then renounced admin, so governance was bricked. Tests: `test_deployRefusesZeroAdmin`, `test_deployRefusesZeroDisputeResolver`.
+- **Timelock hand-off check:** `VerifyDeployment` reports `TimelockController lacks DEFAULT_ADMIN_ROLE on <contract>` for any of the five core contracts. Before this, verification passed a broken hand-off as long as the deployer's admin was gone. Test: `test_verifyDetectsTimelockWithoutAdminOnRegistry`.
+- **Residual S (deposit cap on raw balance):** a real griefing path, deferred. See Known limitations.
+
+Not yet verified by the verifier: the timelock's minimum delay and its proposer and executor holders. The manifest does not record them. This is a follow-up.
+
+Evidence for rc3 is in Verification below. `src/` and `artifacts-export/v2` are identical to rc2.
+
 ## Alternatives considered
 
 - **Hardhat 3 only:** Solidity tests exist, but the fuzz and invariant tooling is less mature than Foundry's.
@@ -109,9 +122,9 @@ Open items **D** and **I** are unchanged; **F** is decided (untracked). This bra
 
 ## Verification
 
-Recorded **2026-12-10** on `aegora-contracts` branch `feat/protocol-v2`. The release candidate tag **`v2.0.0-rc2`** is commit `7e63ce7`. Two later commits are test-only (`f3815eb`) and docs-only (`7c92e96`), so `src/`, `script/` and `artifacts-export/v2` are identical to rc2. Open items **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code. Contracts are unaudited. No Base Sepolia broadcast was performed.
+Recorded **2026-12-10** on `aegora-contracts` branch `feat/protocol-v2`. The release candidate tag **`v2.0.0-rc3`** is commit `2a8ca1f`. Its `src/` and `artifacts-export/v2` are identical to rc2 (`7e63ce7`). Later commits are test-only (`f3815eb`), docs-only (`7c92e96`), and script and test changes (`2a8ca1f`). Open items **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code. Contracts are unaudited. No Base Sepolia broadcast was performed.
 
-Observed at `7c92e96` (HEAD): `forge build` exit **0**; `forge build --sizes`: every contract under EIP-170, largest **AegoraPaymentManager** at **10,676** bytes runtime (margin 13,900); `forge fmt --check` exit **0**; `FOUNDRY_PROFILE=ci forge test -vvv`: **201 passed**, 0 failed (rc2 itself had 195; `f3815eb` adds six); `forge snapshot --check` exit **0**; `node scripts/export-abis.mjs` then `git diff --exit-code artifacts-export/v2` exit **0**; Slither **0.11.0** `slither . --config-file slither.config.json --fail-medium` exit **0** (51 contracts, 95 detectors, **18** results, all Low or informational; High and Medium findings are suppressed inline with rationale in `slither-triage.md`).
+Observed at `2a8ca1f` (HEAD, rc3): `forge build` exit **0**; `forge build --sizes`: every contract under EIP-170, largest **AegoraPaymentManager** at **10,676** bytes runtime (margin 13,900); `forge fmt --check` exit **0**; `FOUNDRY_PROFILE=ci forge test -vvv`: **204 passed**, 0 failed (rc2 had 201; `2a8ca1f` adds three deploy-guard tests); `forge snapshot --check` exit **0**; `node scripts/export-abis.mjs` then `git diff --exit-code artifacts-export/v2` exit **0**; Slither **0.11.0** `slither . --config-file slither.config.json --fail-medium` exit **0** (51 contracts, 95 detectors, **18** results, all Low or informational; High and Medium findings are suppressed inline with rationale in `slither-triage.md`).
 
 ### `forge --version`
 
@@ -125,7 +138,7 @@ Build Profile: build
 ### `FOUNDRY_PROFILE=ci forge test` (final summary line)
 
 ```text
-Ran 14 test suites: 201 tests passed, 0 failed, 0 skipped (201 total tests)
+Ran 14 test suites: 204 tests passed, 0 failed, 0 skipped (204 total tests)
 ```
 
 ### Slither (`slither . --config-file slither.config.json --fail-medium`)
@@ -140,7 +153,7 @@ INFO:Slither:. analyzed (51 contracts with 95 detectors), 18 result(s) found
 
 ```text
 Algorithm : SHA256
-Hash      : B9E1A1D3DB3CC5957CB8EA56CEAF739639B7DECAAE8DE2F92A5366CBA66FB488
+Hash      : AA34ADCA11135764633ECA7227248587FD4A71618997D586AD6D928391F06173
 Path      : .gas-snapshot
 ```
 
@@ -164,12 +177,12 @@ AegoraSpendVault        0xc45bb7c38eE2b3997bc854f7B676aB19f2EC9A74
 AegoraEscrowHook        0x467D2d3BA679E48d54183fC4A64E89E8c18c672c
 Aegora7702Executor      0x2CBA4CCE8501300F58275E1F8f0aD5f82230a068
 AegoraPolicyModule      0xE364393edeF15117DD74F622255EDca6D16A0415
-TimelockController      0x20de895340dC06E38B0Fd0c100b18dbC19C0aF3E
+TimelockController      0x705c751258be0c761f76e2d1E83520E34b4bAf70
 ```
 
 Verify (`MANIFEST_PATH=deployments/anvil-31337.json forge script script/VerifyDeployment.s.sol --rpc-url local`): exit **0**, `Script ran successfully`, no failure lines.
 
-Backend cross-check (`aegora-backend`, `RUN_CHAIN_V2_INTEGRATION=1 npm run test:integration:v2`) against this deployment: **13/13 pass**.
+Backend cross-check (`aegora-backend`, `RUN_CHAIN_V2_INTEGRATION=1 npm run test:integration:v2`): **13/13 pass** at rc2 (`7c92e96`, on the earlier chain). **Not re-run at rc3:** the test accounts on the fresh chain need funding first, so this is pending.
 
 ### Other CI gates (same session)
 
