@@ -1,6 +1,6 @@
 # ADR-0013: Workspace invite email via Mailgun behind a port
 
-- Status: Proposed (revised 2026-12-02: provider changed from SES to Mailgun; SES kept as an alternative adapter)
+- Status: Proposed (revised 2026-12-09: Mailgun-only; SES adapter removed)
 - Date: 2026-12-02
 - Decision owners: Aegora team
 
@@ -11,7 +11,7 @@ Owners add members by email (pending membership bound on first sign-in). The con
 - the membership row must remain the source of truth; mail is a notification, not authorization.
 
 ## Decision
-- Add a port `InviteNotifier` (`modules/memberships/ports`) with adapters in `infrastructure/email`: `disabled` (default), `mailgun` (chosen provider) and `ses` (Amazon SES v2, already implemented as an alternative). Selected by `INVITE_EMAIL_ADAPTER`, mirroring `CHAIN_ADAPTER`.
+- Add a port `InviteNotifier` (`modules/memberships/ports`) with adapters in `infrastructure/email`: `disabled` (default) and `mailgun` (chosen provider). Selected by `INVITE_EMAIL_ADAPTER`, mirroring `CHAIN_ADAPTER`.
 - The `mailgun` adapter calls the Mailgun Messages HTTP API (`POST /v3/{domain}/messages`) with `fetch`, no vendor SDK. The region (`us` or `eu`) selects a fixed base URL (`api.mailgun.net` or `api.eu.mailgun.net`); the API base is never free-form, so the key cannot be sent to an arbitrary host.
 - `POST /v1/workspaces/:id/members` stays `members:write` (OWNER only). When an email is supplied, the service sends best-effort after the row is created and returns `inviteEmail: sent | skipped | failed`. A mail failure never fails or rolls back the add.
 - Abuse controls: fixed subject (no owner-controlled text), workspace name only in the body (control characters stripped, 80-char cap), no tokens or links other than the console sign-in URL, a per-workspace cap of 20 invite emails per rolling 24 hours (counted from existing membership rows, no migration), 5 s send timeout.
@@ -24,14 +24,14 @@ Owners add members by email (pending membership bound on first sign-in). The con
 Pros:
 - Free plan of 100 emails per day (about 3,000 per month) with no card, which covers early invites. Basic is $15/month for 10,000 emails.
 - Simple HTTP API and clear per-message status; EU region available.
-- Port keeps the provider swappable (the SES adapter stays available).
+- Port keeps the provider swappable if we ever change vendors.
 
 Cons:
 - Needs a long-lived API key (a secret to store and rotate), unlike SES, which uses IAM roles.
 - Free plan allows one sending domain and one user, and the daily cap is hard; paid plans start at $15/month.
 - Still needs DNS verification (SPF/DKIM/DMARC) before real delivery.
 
-### Option B: Amazon SES v2 behind a port (implemented, not selected)
+### Option B: Amazon SES v2 behind a port (rejected)
 Pros:
 - About $0.10 per 1,000 emails with no monthly minimum; IAM-based auth with no keys in env.
 
@@ -62,10 +62,11 @@ Positive:
 
 Trade-offs:
 - Best-effort send with no outbox: a crash between insert and send loses the email (the copy message covers it). An outbox/retry job is a follow-up if needed.
+- The cap is counted from current membership rows, so an owner who removes and re-adds members is not held to it. A small append-only send log (workspace id and timestamp, no recipient) would close this; do it before opening sign-ups publicly.
 - The cap is per workspace, not per user; a user creating many workspaces can still send more. Add per-actor limits or a verified-email requirement before opening sign-ups publicly.
 - Bounce/complaint handling (Mailgun webhooks) is not built yet; watch Mailgun delivery and bounce metrics.
 - The API key is a bearer credential: rotate it if it leaks, and scope it to sending where Mailgun allows.
 
 ## Validation
-- Unit tests: `mailgun` adapter (fixed subject, sanitized name, correct endpoint and Basic auth, `failed` on HTTP error or timeout, never throws), SES adapter (unchanged), service semantics (best-effort, cap, no email for subject-only adds, no email when unauthorized), env validation (`mailgun` requires sender, API key, domain and console URL; `ses` requires sender, region, console URL; unknown adapter rejected).
+- Unit tests: `mailgun` adapter (fixed subject, sanitized name, correct endpoint and Basic auth, `failed` on HTTP error or timeout, never throws), service semantics (best-effort, cap, no email for subject-only adds, no email when unauthorized), env validation (`mailgun` requires sender, API key, domain and console URL; unknown adapter rejected).
 - Manual (after domain DNS is set up): with a verified recipient, add a pending member and confirm `inviteEmail: "sent"` and delivery; repeat with a wrong API key to confirm `failed` while the member is still created.
