@@ -1,4 +1,4 @@
-# Protocol V2 audit package (release candidate `v2.0.0-rc1`)
+# Protocol V2 audit package (release candidate `v2.0.0-rc2`)
 
 **Status: unaudited.** This package is the scope and evidence set for an external security review. It does not claim audit clearance. Do not deploy to mainnet, and do not broadcast to Base Sepolia until the gates in ADR-0014 and `aegora-contracts/docs/BASE_SEPOLIA_DEPLOY.md` are satisfied.
 
@@ -8,15 +8,15 @@
 | --- | --- |
 | Repository | `aegora-contracts` |
 | Branch | `feat/protocol-v2` (not pushed, not merged) |
-| Tag | `v2.0.0-rc1` (annotated, local only) |
-| Commit | `b5b8111` |
-| Source tree | Identical to `860c922` for `src/`, `script/`, `test/`, `foundry.toml`, `remappings.txt`, `.gitattributes`. Later commits are documentation only. |
+| Tag | `v2.0.0-rc2` (annotated, local only) |
+| Commit | `7e63ce7` (source). Later commits `f3815eb` (tests) and `7c92e96` (docs) change no file under `src/` or `script/`, and no ABI export. |
+| Source tree | `src/`, `script/`, `foundry.toml`, `remappings.txt` and `.gitattributes` as of `v2.0.0-rc2`. This supersedes the `rc1` source (`860c922`), which lacked ERC-1271 approvals, the vault TVL cap and the admin timelock. |
 | Compiler | solc `0.8.28`, optimizer on, 200 runs, `via_ir = true` (`foundry.toml`) |
 | Toolchain | Foundry `forge 1.10.1` (commit `7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378`) |
 | Dependencies | OpenZeppelin Contracts `v5.4.0` (`lib/openzeppelin-contracts`, tag `v5.4.0`); forge-std `v1.17.0` |
 | Static analysis | Slither `0.11.0`, `slither . --config-file slither.config.json --fail-medium` |
 
-Reproduce: `git checkout v2.0.0-rc1`, `git submodule update --init --recursive`, `forge build`, `FOUNDRY_PROFILE=ci forge test`.
+Reproduce: `git checkout v2.0.0-rc2`, `git submodule update --init --recursive`, `forge build`, `FOUNDRY_PROFILE=ci forge test`.
 
 ## 2. In-scope contracts (primary)
 
@@ -26,8 +26,8 @@ SHA-256 is of the committed working-tree content (`.gitattributes` enforces LF).
 | --- | ---: | --- |
 | `src/AegoraRegistry.sol` | 259 | `40F7637E12B29F2790D331103EAC91CFA74CFCCB8F174FAEFE90BBCE2F54E1A7` |
 | `src/AegoraEvidenceRegistry.sol` | 112 | `32654AAB9E99023B83E11408D2714A20157983BA59C2903FF5324555EC160965` |
-| `src/AegoraPaymentManager.sol` | 345 | `DA59532CE76692AB19368298F5667B82B8B97A8AC56F7B297CD9BC999859420E` |
-| `src/AegoraSpendVault.sol` | 191 | `15B6312AF8DCFAAEA4F802352DE59461E56CB9FD91889CB54785BB70A9C9CF60` |
+| `src/AegoraPaymentManager.sol` | 396 | `9FE33BB1B55FAD9C158BC125C754ADD831DF3A010C170FF07408735C4E255880` |
+| `src/AegoraSpendVault.sol` | 206 | `FD3352F90FB1A783EAFD78875496EC9DF10A61D55E9479A443241424622E72EF` |
 | `src/hooks/AegoraEscrowHook.sol` | 203 | `06741761297A8B0DAF6D6B8EA944A7C50742486567A9D663B740215CD0AD34E6` |
 | `src/accounts/Aegora7702Executor.sol` | 186 | `87FDDE022B36C92185C046C664A5B31C65D3886AEEC388B82C2E626239623293` |
 | `src/modules/AegoraPolicyModule.sol` | 200 | `E1A4CED1D16C1E117355669637F3F927585F5927B07C53142C9EEBB4ECD49FD4` |
@@ -36,7 +36,7 @@ SHA-256 is of the committed working-tree content (`.gitattributes` enforces LF).
 | `src/interfaces/IAegoraSpendVault.sol` | 15 | `6E272306416C3E3607CCDA2D1FE0F8E49DCF2B1AC741018562D1EA360D946A60` |
 | `src/interfaces/IAegoraSettlementHook.sol` | 25 | `7ADFD6B6C44B13B526C15ECAF0DAA471F360342481186D723C214D4BFD475961` |
 
-Total: 11 files, 1,677 lines.
+Total: 11 files, 1,743 non-blank lines.
 
 **Secondary scope (deployment wiring):** `script/DeployProtocolV2.s.sol` (CREATE2 salts, role separation check, allowlists) and `script/VerifyDeployment.s.sol` (on-chain wiring checks). Review these for misconfiguration risk, not for on-chain logic.
 
@@ -46,7 +46,7 @@ Total: 11 files, 1,677 lines.
 
 - `AegoraRegistry`: governance state only (workspaces, agents, providers, policies, approvers, assets, hooks). No custody.
 - `AegoraEvidenceRegistry`: single receipts and Merkle batch roots. No financial privileges.
-- `AegoraPaymentManager`: EIP-712 `PaymentApproval` verification, strictly ascending m-of-n signers, `MAX_APPROVERS = 16`, `consume` callable only by `SETTLER_ROLE` (the vault).
+- `AegoraPaymentManager`: EIP-712 `PaymentApproval` verification, strictly ascending m-of-n signers, `MAX_APPROVERS = 16`, `consume` callable only by `SETTLER_ROLE` (the vault). `authorizeWithApprovers` also accepts ERC-1271 smart-wallet approvers (rc2).
 - `AegoraSpendVault`: multi-asset custody per agent, daily caps, local kill switch, the only settler. `nonReentrant` on `deposit`, `executePayment`, and `refundFromHook`.
 - `AegoraEscrowHook`: optional escrow for deliverables. Only the vault calls `onSettled`. `SUBMITTED_GRACE_PERIOD = 7 days` lets stuck `Submitted` escrows be refunded.
 - `Aegora7702Executor`: EIP-7702 delegated EOA with ERC-7201 storage, session keys, per-call and cumulative caps, epoch wipe, live Registry kill-switch.
@@ -56,7 +56,7 @@ Total: 11 files, 1,677 lines.
 
 | Role | Holder (intended) | Cannot |
 | --- | --- | --- |
-| `DEFAULT_ADMIN_ROLE` | Governance multisig or timelock | Never held by a runtime service key |
+| `DEFAULT_ADMIN_ROLE` | `TimelockController` (proposer and executor: governance multisig `ADMIN_ADDRESS`) | Never held by a runtime service key |
 | `REGISTRAR_ROLE` | Chain-sync worker | Authorize payments or hold any other role |
 | `AUTHORIZER_ROLE` | Payment authorizer key | Change registry limits or reactivate paused agents |
 | `SETTLER_ROLE` | `AegoraSpendVault` only | Be an EOA |
@@ -81,7 +81,8 @@ Deployment reverts if any two of the six operational addresses overlap (`RoleCol
 | --- | --- | --- | --- | --- |
 | Compromised agent key | Attempts spend | Daily cap, autonomous limit, approvals above the limit, kill switch | Vault, PaymentManager, Registry | None known |
 | Compromised authorizer key | Signs authorizations | Hard limit, live policy and allowlist checks at `consume`, cannot settle directly | PaymentManager, Vault | Can authorize up to the hard limit within policy |
-| Compromised registrar | Edits registry state | Role separation; cannot authorize or move funds | Registry, deploy check | Can change limits and allowlists. A timelock on these changes is recommended before mainnet and is not yet in place. |
+| Compromised authorizer or backend | Sets `requiresApproval = false` on a REVIEW payment under the autonomous limit | Caps at the hard limit; the authorizer cannot edit limits or approver sets | PaymentManager | **R:** the approval flag is backend-enforced (ADR-0014) |
+| Compromised registrar | Edits registry state | Role separation; cannot authorize or move funds | Registry, deploy check | REGISTRAR can change per-agent limits, provider payouts and approver sets, and these are not timelocked. Asset and hook allowlists are `DEFAULT_ADMIN_ROLE` and sit behind the deploy-time `TimelockController` (2-day delay on Base Sepolia). A timelock on REGISTRAR writes is still recommended before mainnet. |
 | Malicious or compromised hook | Calls `refundFromHook` | Refunds need an allowlisted hook or one that has settled through the vault | Vault | **B:** a de-listed hook that has settled can still credit balances up to what it transfers in |
 | Malicious token | Fee-on-transfer, reentrant transfer, or drain | Measured balance deltas; `nonReentrant`; allowlisted assets for payouts | Vault, Escrow | Trust in allowlisted tokens is an operator decision |
 | Replay across payments or chains | Reuses an approval | Per-payment status, `chainId` check, EIP-712 domain | PaymentManager | None known |
@@ -113,21 +114,24 @@ Deployment reverts if any two of the six operational addresses overlap (`RoleCol
 - **Approve exception:** with `enforceVaultOnly`, `approve(spendVault, x)` is allowed up to the hard limit and is not counted against the daily cap (plan gap 10).
 - **Deposit hookData:** uses a balance snapshot (plan gap 1), which differs from the spec's `checkBalance=false`.
 - **Timestamps:** `block.timestamp` is used for expiries and daily buckets. Code comments in `AegoraRegistry` justify why validator skew of seconds does not change pass or fail.
+- **ERC-1271 approvers (rc2):** `authorizeWithApprovers` accepts contract signers through OpenZeppelin `SignatureChecker`. A contract approver must still be a registry-allowlisted workspace approver, and its signature rule is whatever that contract implements. Review the curated approver set and the threshold together.
+- **Admin timelock (rc2):** `DEFAULT_ADMIN_ROLE` on each RBAC contract moves to a `TimelockController` (proposer and executor `ADMIN_ADDRESS`; minimum delay 2 days outside Anvil). Pauser and registrar actions are not timelocked, so the kill switch stays immediate.
+- **Vault TVL cap (rc2):** `setAssetDepositCap` (`DEFAULT_ADMIN_ROLE`) caps the vault's total balance of an asset at deposit time. `0` disables the cap.
 
 ## 9. Evidence
 
-| Check | Result on `b5b8111` (source as `860c922`) |
+| Check | Result on `7e63ce7` (tag `v2.0.0-rc2`); later commits are test-only and docs-only |
 | --- | --- |
 | `forge fmt --check` | exit 0 |
-| `forge build --sizes` | exit 0; every contract under EIP-170; largest `AegoraPaymentManager` 9,669 bytes |
-| `FOUNDRY_PROFILE=ci forge test` | 190 passed, 0 failed, 14 suites (fuzz 1,000 runs under `ci`) |
+| `forge build --sizes` | exit 0; every contract under EIP-170; largest `AegoraPaymentManager` 10,676 bytes runtime |
+| `FOUNDRY_PROFILE=ci forge test` | 201 passed, 0 failed, 14 suites at `f3815eb` (fuzz 1,000 runs under `ci`) |
 | Invariant suite | 7 invariants, 256 runs, depth 128, `fail_on_revert = false` |
-| `forge snapshot --check` | exit 0 (`.gas-snapshot` SHA-256 `B2475092A8B32EC8569A9EE6B7C835D26B6157352ADE9B8C846439D2D5FD1937`) |
-| ABI export | `node scripts/export-abis.mjs` produces no diff in `artifacts-export/v2`; `manifest.json` SHA-256 `33224D365EE0654F6B47B008666636D7645E6919C56FF0C1D964C34E856BA255` |
-| Slither 0.11.0 | exit 0; 47 contracts, 95 detectors, 18 results, all triaged in `slither-triage.md` |
-| Deploy and verify | `test/integration/DeploymentVerification.t.sol` (in-process). No live Anvil or Base Sepolia broadcast in this package. |
+| `forge snapshot --check` | exit 0 (`.gas-snapshot` SHA-256 `B9E1A1D3DB3CC5957CB8EA56CEAF739639B7DECAAE8DE2F92A5366CBA66FB488`) |
+| ABI export | `node scripts/export-abis.mjs` produces no diff in `artifacts-export/v2`; `manifest.json` SHA-256 `5191B322E9725BD2D5DEC83B0066C44B6B3C556652F4651FFDD4573C36124117` |
+| Slither 0.11.0 | exit 0; 51 contracts, 95 detectors, 18 results (12 Low timestamp, 6 informational), all triaged in `slither-triage.md` |
+| Deploy and verify | Live Anvil deploy on a fresh chain (31337) and `VerifyDeployment` both exit 0 at rc2; backend `protocol-v2.integration.spec.ts` 13/13 against that deployment. `test/integration/DeploymentVerification.t.sol` covers the same path in-process. No Base Sepolia broadcast. |
 
-Known gaps in evidence: no external audit; no formal verification; the Anvil broadcast was not repeated after the final commits; the Base Sepolia runbook has not been executed.
+Known gaps in evidence: no external audit; no formal verification; the Base Sepolia runbook has not been executed.
 
 ## 10. Questions for auditors
 
@@ -139,6 +143,7 @@ Known gaps in evidence: no external audit; no formal verification; the Anvil bro
 6. Does the cumulative native cap hold under reentrancy from a payable target?
 7. Does the policy module's epoch scheme leak limits or spend across accounts, or across install lifetimes beyond residual C?
 8. Can the 7-day `SUBMITTED_GRACE_PERIOD` refund path double-pay with a release or dispute?
+9. Is `authorizeWithApprovers` (ERC-1271 approvers, rc2) equivalent to the EOA `authorize` path for threshold, membership, ordering and replay?
 
 ## 11. Remediation process
 

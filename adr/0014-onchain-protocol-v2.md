@@ -14,7 +14,7 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 
 1. **Toolchain:** Foundry (`forge`, `anvil`, `cast`) is the only build, test and deploy toolchain. Slither runs in CI. Hardhat is removed after V2 is green.
 2. **Architecture:** seven non-upgradeable contracts in an acyclic graph. Registry and Evidence Registry hold governance state only. PaymentManager verifies m-of-n EIP-712 approvals. SpendVault holds multi-asset funds and is the only settler. EscrowHook, Aegora7702Executor and AegoraPolicyModule are optional enforcement surfaces.
-3. **Deployment:** `new C{salt: keccak256("aegora.v2.<Name>")}` through the canonical deterministic deployer, on Anvil (31337) and Base Sepolia (84532). No custom factory.
+3. **Deployment:** `new C{salt: keccak256("aegora.v2.<Name>")}` through the canonical deterministic deployer, on Anvil (31337) and Base Sepolia (84532). No custom factory. `DEFAULT_ADMIN_ROLE` is handed to an OpenZeppelin `TimelockController` that the script deploys (proposer and executor `ADMIN_ADDRESS`; 2-day delay outside Anvil).
 4. **Resolved spec gaps** (plan: `plans/2026-12-09-onchain-protocol-v2.md`):
 
    1. **Vault funding from a smart account.** Spec §4.7 Path B caps every `approve` at `autonomousLimitBaseUnits`, which blocks Path A funding. `approve(spendVault, x)` requires `x <= hardLimitBaseUnits` and is not counted against the daily cap; `deposit(agentId, asset, x)` is the counted spend (hard limit, daily cap, balance in `postCheck`). Other `approve`/`transfer` stay capped at `autonomousLimitBaseUnits`; vault outflows only via `PaymentManager` with EIP-712 gating.
@@ -43,16 +43,17 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 **Known limitations:**
 
 - **C (residual):** The account owner can reset its own daily window by uninstalling and reinstalling the hook. Agents cannot trigger module lifecycle calls. See Post-review decisions.
-- **D:** Policy enforcement applies only to ERC-7579 accounts that install the hook.
+- **D:** Policy enforcement applies only to ERC-7579 accounts that install the hook. Product copy must say "compliant ERC-7579 accounts" (audit package §6).
 - **E (residual):** Under fuzzing, `deposit` still succeeds on about 48% of attempts, so funding paths are less exercised than settlement paths.
-- **F:** `foundry.lock` is untracked because its keys are Windows paths. Decide whether to commit a path-normalized lockfile before relying on CI reproducibility.
+- **F:** `foundry.lock` is untracked because its keys are Windows paths. Decide whether to commit a path-normalized lockfile before relying on CI reproducibility. CI does not read it: submodule gitlinks pin the dependency SHAs.
 - **I:** `deployments/anvil-31337.json` and `.superpowers/` are gitignored by design. Manifests for public networks are committed only after the runbook passes.
+- **R (residual, backend-enforced):** `requiresApproval` is set by the backend from its stored decision. The chain forces approvals only by amount (`amount > autonomousLimitBaseUnits`). A compromised authorizer or backend can therefore authorize a payment that policy marked REVIEW as autonomous, as long as the amount is under the autonomous limit. Mitigation: the authorizer cannot edit limits or approver sets. An on-chain approval-required flag is the follow-up, as agreed when the backend integration was planned.
 
 ## Consequences
 
 - Positive: audit-standard tooling (fuzz, stateful invariants, gas snapshots, static analysis); deterministic addresses; explicit role separation checked by a verification script.
 - Negative: V1 Hardhat tests must be re-expressed in Solidity; the backend keeps vendored V1 ABIs until Sub-Project 2.
-- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes. The audit scope, threat model and evidence set are in `engineering/PROTOCOL_V2_AUDIT_PACKAGE.md`, pinned to the release candidate tag `v2.0.0-rc1` (contracts commit `b5b8111`).
+- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes. The audit scope, threat model and evidence set are in `engineering/PROTOCOL_V2_AUDIT_PACKAGE.md`, pinned to the release candidate tag `v2.0.0-rc2` (contracts commit `7e63ce7`).
 
 ## Post-review decisions
 
@@ -88,6 +89,16 @@ After a successful `revokeAgent` or `pauseAgent`, the handler rotates to a fresh
 
 `MockERC20` moved from `test/mocks/` to `script/mocks/` with `git mv`; the contract is unchanged. `DeployProtocolV2.s.sol` imports only from `./mocks/` now, so the production deploy script no longer depends on test code. Local Anvil mocks still come from the same contract.
 
+### rc2 (`7e63ce7`, tag `v2.0.0-rc2`)
+
+Commit `7e63ce7` landed after the last ledger entry (`860c922`) and had no delta review. Its source and script diffs were read directly, not by an independent reviewer, so a human or delta review is still needed before merge. It adds:
+
+- **ERC-1271 approvals:** `authorizeWithApprovers(p, approvers, sigs)` accepts EOA and ERC-1271 signers through OpenZeppelin `SignatureChecker`. It applies the same checks as the EOA path: threshold, registry membership, strictly ascending addresses, `MAX_APPROVERS` and the same EIP-712 digest. `authorize` behavior is unchanged.
+- **Vault TVL cap:** `setAssetDepositCap` (`DEFAULT_ADMIN_ROLE`) caps the vault's total balance per asset at deposit time. `0` disables the cap.
+- **Admin timelock:** `DeployProtocolV2` hands `DEFAULT_ADMIN_ROLE` to a `TimelockController` (minimum delay 0 on Anvil, 2 days otherwise). `VerifyDeployment` checks that the timelock has code.
+
+Test follow-up in `f3815eb`: six tests for the new entry point (autonomous path with no approvers, `UnexpectedApprovals`, threshold shortfall, out-of-order approvers, non-approver signer, zero-address approver). Before this, the entry point's threshold, membership and ordering branches had no direct tests. Residual **R** is recorded under Known limitations.
+
 Open items **D**, **F**, and **I** are unchanged. This branch was **not** audited.
 
 ## Alternatives considered
@@ -98,9 +109,9 @@ Open items **D**, **F**, and **I** are unchanged. This branch was **not** audite
 
 ## Verification
 
-Recorded **2026-12-09** on `aegora-contracts` branch `feat/protocol-v2` at HEAD **`860c922`** (`chore(v2): regenerate gas snapshot after policy epoch, invariant rotation and script mock move`). The last source commit is `ae9303f`; `860c922` changes only `.gas-snapshot`. Open items **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code (`6f48ced`, `cf84e84`, `16263cb`, `b060a6a`, `8875da3`, `ae9303f`). Contracts are unaudited. No Base Sepolia broadcast was performed.
+Recorded **2026-12-10** on `aegora-contracts` branch `feat/protocol-v2`. The release candidate tag **`v2.0.0-rc2`** is commit `7e63ce7`. Two later commits are test-only (`f3815eb`) and docs-only (`7c92e96`), so `src/`, `script/` and `artifacts-export/v2` are identical to rc2. Open items **A**, **B**, **C**, **E**, **G**, and **H** are resolved in code. Contracts are unaudited. No Base Sepolia broadcast was performed.
 
-Observed at `860c922`: `forge build` exit **0**; `forge build --sizes`: every contract under EIP-170, largest **AegoraPaymentManager** at **9,669** bytes and **AegoraPolicyModule** at **5,390**; `forge fmt --check` exit **0**; `FOUNDRY_PROFILE=ci forge test`: **190 passed**, 0 failed; `forge snapshot --check` exit **0**; `node scripts/export-abis.mjs` then `git diff --exit-code artifacts-export/v2` exit **0**; Slither **0.11.0** `slither . --config-file slither.config.json --fail-medium` exit **0** (47 contracts, 95 detectors, **18** results; `reentrancy-benign` on `_hookSettled` suppressed per `slither-triage.md`).
+Observed at `7c92e96` (HEAD): `forge build` exit **0**; `forge build --sizes`: every contract under EIP-170, largest **AegoraPaymentManager** at **10,676** bytes runtime (margin 13,900); `forge fmt --check` exit **0**; `FOUNDRY_PROFILE=ci forge test -vvv`: **201 passed**, 0 failed (rc2 itself had 195; `f3815eb` adds six); `forge snapshot --check` exit **0**; `node scripts/export-abis.mjs` then `git diff --exit-code artifacts-export/v2` exit **0**; Slither **0.11.0** `slither . --config-file slither.config.json --fail-medium` exit **0** (51 contracts, 95 detectors, **18** results, all Low or informational; High and Medium findings are suppressed inline with rationale in `slither-triage.md`).
 
 ### `forge --version`
 
@@ -114,7 +125,7 @@ Build Profile: build
 ### `FOUNDRY_PROFILE=ci forge test` (final summary line)
 
 ```text
-190 passed, 0 failed
+Ran 14 test suites: 201 tests passed, 0 failed, 0 skipped (201 total tests)
 ```
 
 ### Slither (`slither . --config-file slither.config.json --fail-medium`)
@@ -122,14 +133,14 @@ Build Profile: build
 Exit code: **0**
 
 ```text
-INFO:Slither:. analyzed (47 contracts with 95 detectors), 18 result(s) found
+INFO:Slither:. analyzed (51 contracts with 95 detectors), 18 result(s) found
 ```
 
 ### `.gas-snapshot` SHA-256
 
 ```text
 Algorithm : SHA256
-Hash      : B2475092A8B32EC8569A9EE6B7C835D26B6157352ADE9B8C846439D2D5FD1937
+Hash      : B9E1A1D3DB3CC5957CB8EA56CEAF739639B7DECAAE8DE2F92A5366CBA66FB488
 Path      : .gas-snapshot
 ```
 
@@ -137,38 +148,34 @@ Path      : .gas-snapshot
 
 ```text
 Algorithm : SHA256
-Hash      : 33224D365EE0654F6B47B008666636D7645E6919C56FF0C1D964C34E856BA255
+Hash      : 5191B322E9725BD2D5DEC83B0066C44B6B3C556652F4651FFDD4573C36124117
 Path      : artifacts-export/v2/manifest.json
 ```
 
-### Anvil deploy + verify (`--rpc-url local`, chain **31337**)
+### Anvil deploy + verify (`--rpc-url local`, chain **31337**, fresh chain)
 
-This broadcast predates `16263cb` and `ae9303f` and was not repeated in this revision. The deploy and verify path is exercised in-process by `test/integration/DeploymentVerification.t.sol` in the 190-test run above, which checks wiring, role separation and the hook allowlist after `DeployProtocolV2.s.sol`.
-
-Deploy (`forge script script/DeployProtocolV2.s.sol --rpc-url local --broadcast --start-fresh`):
-
-Exit code: **0**
+Deploy (`forge script script/DeployProtocolV2.s.sol --rpc-url local --broadcast --start-fresh --non-interactive`): exit **0**.
 
 ```text
-ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
-Deployed contracts (chain 31337):
-  AegoraRegistry          0xfDe56353708d4332DC6Bc423492EC626b6FC13E2
-  AegoraEvidenceRegistry  0xdAc3dE16B3316da4b519339c2CCEe6DE1717DAD9
-  AegoraPaymentManager    0xf7E4c06E915e18e03f1fb1CB174E6cad119160b7
-  AegoraSpendVault        0xa5ea8972715b9ad8Ec28EF473ea0D3187B2a7D6b
-  AegoraEscrowHook        0x084bf1eD67205bE1EaDd79dD2f06445cf792FBDd
-  Aegora7702Executor      0x7B602Cb71D5c65cd89cbFb95d4062722F1714a86
-  AegoraPolicyModule      0x4eF27e73039252A402D08Dc766feF55BE8ea136C
+AegoraRegistry          0xAb14c27F277046eA3fbd174030616c2B11899E04
+AegoraEvidenceRegistry  0x2fE091C77ffDD323a49baebdBe510be916300b89
+AegoraPaymentManager    0xAaa788611421c4dB96634B6Fdff6266aadE62ce8
+AegoraSpendVault        0xc45bb7c38eE2b3997bc854f7B676aB19f2EC9A74
+AegoraEscrowHook        0x467D2d3BA679E48d54183fC4A64E89E8c18c672c
+Aegora7702Executor      0x2CBA4CCE8501300F58275E1F8f0aD5f82230a068
+AegoraPolicyModule      0xE364393edeF15117DD74F622255EDca6D16A0415
+TimelockController      0x20de895340dC06E38B0Fd0c100b18dbC19C0aF3E
 ```
 
-Verify (`$env:MANIFEST_PATH='deployments/anvil-31337.json'; forge script script/VerifyDeployment.s.sol --rpc-url local`):
+Verify (`MANIFEST_PATH=deployments/anvil-31337.json forge script script/VerifyDeployment.s.sol --rpc-url local`): exit **0**, `Script ran successfully`, no failure lines.
 
-Exit code: **0** (no failure lines logged; script completed with `Script ran successfully.`).
+Backend cross-check (`aegora-backend`, `RUN_CHAIN_V2_INTEGRATION=1 npm run test:integration:v2`) against this deployment: **13/13 pass**.
 
 ### Other CI gates (same session)
 
 | Command | Exit code |
 | --- | ---: |
-| `forge build --sizes` | 0 |
 | `forge fmt --check` | 0 |
-| `npm run export:abis` + `git diff --exit-code artifacts-export/v2` | 0 |
+| `forge build --sizes` | 0 |
+| `forge snapshot --check` | 0 |
+| `node scripts/export-abis.mjs` + `git diff --exit-code artifacts-export/v2` | 0 |
