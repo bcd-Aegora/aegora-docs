@@ -52,7 +52,7 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 
 - Positive: audit-standard tooling (fuzz, stateful invariants, gas snapshots, static analysis); deterministic addresses; explicit role separation checked by a verification script.
 - Negative: V1 Hardhat tests must be re-expressed in Solidity; the backend keeps vendored V1 ABIs until Sub-Project 2.
-- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes.
+- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes. The audit scope, threat model and evidence set are in `engineering/PROTOCOL_V2_AUDIT_PACKAGE.md`, pinned to the release candidate tag `v2.0.0-rc1` (contracts commit `b5b8111`).
 
 ## Post-review decisions
 
