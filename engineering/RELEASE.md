@@ -32,6 +32,6 @@ Frontend:
 - managed Next.js hosting.
 
 Contracts:
-- Hardhat local chain for assignment baseline;
-- testnet for stronger demo;
-- deployment manifest committed.
+- local Anvil (Foundry) chain (`31337`) for local baseline;
+- Base Sepolia testnet (`84532`) for public demo;
+- deterministic CREATE2 deployment manifest.

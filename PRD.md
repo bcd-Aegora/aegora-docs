@@ -2,7 +2,7 @@
 
 **Product:** Aegora  
 **Domain:** Finance / Agentic Payment Governance  
-**Release target:** reproducible local Hardhat DApp, followed by sandbox/testnet staging  
+**Release target:** reproducible local Anvil (Foundry) DApp, followed by sandbox/testnet staging (Base Sepolia)  
 **Canonical technical documentation:** `aegora-docs/` (this repository)  
 **Status:** Proposed implementation baseline (requirements, not completed features)  
 **Role A:** Architecture, Policy and Backend Integration Lead

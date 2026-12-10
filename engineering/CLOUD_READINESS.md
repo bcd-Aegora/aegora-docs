@@ -4,9 +4,9 @@
 
 ## Deployment targets
 
-- **Local required:** Postgres + Redis only if needed + backend + frontend + local Hardhat node. Prioritize the assignment's local Hardhat deployment.
+- **Local required:** Postgres + Redis only if needed + backend + frontend + local Anvil (Foundry) node (`31337`).
 - **Shared staging:** Dockerized backend, isolated database, test wallet, staging frontend, protected secrets and a non-mainnet RPC.
-- **Public sandbox/demo:** testnet (e.g. Base Sepolia) *in addition to*, not replacing, the assessed local Hardhat setup.
+- **Public sandbox/demo:** testnet (e.g. Base Sepolia `84532`) *in addition to*, not replacing, the local Anvil setup.
 - **Production real money:** explicitly out of scope until separate security, custody, legal/regulatory and incident-response reviews.
 
 ## Cloud-friendly application design from Sprint 1
@@ -32,7 +32,7 @@ flowchart TB
   Agent[Sandbox agent] --> API
   API --> PG[(Managed PostgreSQL)]
   API --> Redis[(Managed Redis - optional)]
-  API --> RPC[Testnet / Hardhat RPC]
+  API --> RPC[Testnet / Anvil RPC]
   API --> Paid[Paid API / x402 facilitator]
   Worker[Background workers - optional] --> PG
   Worker --> Redis

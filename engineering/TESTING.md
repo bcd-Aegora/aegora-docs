@@ -21,7 +21,7 @@ Focus on:
 - PostgreSQL repositories;
 - Redis/idempotency;
 - API routes;
-- blockchain adapter against local Hardhat.
+- blockchain adapter against local Anvil (Foundry).
 
 ## E2E
 Minimum:

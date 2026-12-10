@@ -73,7 +73,7 @@ Avoid dumping every report, all PRs and dozens of Skills into each request. Do n
 | CRUD & validation | unit + API authorization tests + typecheck/build | Standard |
 | Policy/budgets/approval | positive + negative + boundary + concurrency tests | Role A + second human |
 | Payments/idempotency | API integration + duplicate/replay + uncertain settlement tests | Payment/domain reviewer |
-| Contract or wallet/signing | Hardhat unit + access-negative + invariants/fuzz where feasible | Contract reviewer; independent security check |
+| Contract or wallet/signing | Foundry unit + access-negative + fuzz/invariants + Slither | Contract reviewer; independent security check |
 | Deployment/CI/secrets | dry-run/smoke/permissions validation | Explicit infra owner approval |
 
 For critical financial controls, require **independent tests** derived from requirements, not only tests written by the authoring agent.
@@ -142,7 +142,7 @@ Baseline metrics over first two sprints. Improve one bottleneck at a time. Be sk
 
 ## 12. Cloud readiness
 
-Begin with Dockerized development (backend, Postgres, Redis, local Hardhat for assessment), then a staging environment with:
+Begin with Dockerized development (backend, Postgres, Redis, local Anvil node), then a staging environment with:
 - secret manager and environment-separated test credentials;
 - separate non-production chain/wallet;
 - DB migrations with rollback/recovery plan;

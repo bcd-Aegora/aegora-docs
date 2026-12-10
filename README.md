@@ -25,7 +25,7 @@ This is the **canonical source of truth** shared by the five Aegora repositories
 
 - [`aegora-backend`](https://github.com/bcd-Aegora/aegora-backend): backend modules, API, database, workers, SDK and adapters
 - [`aegora-frontend`](https://github.com/bcd-Aegora/aegora-frontend): Next.js UI
-- [`aegora-contracts`](https://github.com/bcd-Aegora/aegora-contracts): Solidity/Hardhat and deployments
+- [`aegora-contracts`](https://github.com/bcd-Aegora/aegora-contracts): Solidity/Foundry (Protocol V2) and deployments
 - [`.github`](https://github.com/bcd-Aegora/.github): organization-wide GitHub policies
 
 ## Documentation rule
