@@ -218,7 +218,8 @@ Multi-asset per-agent vault with daily spend caps, vault-level kill-switch, atom
      - If `hook != address(0)`: verifies `registry.isHookAllowed(hook)`, snapshots `hookBalanceBefore = IERC20(asset).balanceOf(hook)`, calls `IERC20(asset).safeTransfer(hook, amount)`, computes `received = IERC20(asset).balanceOf(hook) - hookBalanceBefore` (requires `received > 0`), and invokes `IAegoraSettlementHook(hook).onSettled(paymentId, agent.workspaceId, agentId, payTo, asset, received, hookData)`.
   7. Emits `PaymentExecuted`.
 - `refundFromHook(bytes32 agentId, address asset, uint256 amount)` (`nonReentrant`):
-  - Requires `registry.isHookAllowed(msg.sender)`, `amount > 0`, existing agent.
+  - Caller must be an **allowlisted hook** (`registry.isHookAllowed(msg.sender)`) **or** a hook that has **settled through this vault** (vault records settlement after successful `onSettled` in `executePayment`). A never-settled, non-allowlisted hook reverts `CallerNotHook`.
+  - Requires `amount > 0`, existing agent. Does **not** check `registry.isAssetAllowed(asset)` (same as `withdraw`): refunds may credit custody for de-listed assets; payouts still require `consume` → live allowlist checks.
   - Pulls `amount` via `safeTransferFrom(msg.sender, address(this), amount)` using balance-delta accounting and credits `_balances[agentId][asset] += received`.
   - **Security invariant:** Deliberately does **not** decrement `_spent[agentId][asset][day]`, preventing refund-cycling attacks against daily spend limits.
 - `withdraw(bytes32 agentId, address asset, address to, uint256 amount)` (`FUND_MANAGER_ROLE`, `nonReentrant`): works even when paused or agent is revoked so treasury can always recover funds safely.
@@ -277,6 +278,8 @@ struct SessionKey {
     bytes4 selector;
     address allowedRecipient;   // optional for ERC-20 transfer/approve: address(0) = unrestricted target recipient
     uint256 maxNativeValuePerCall;
+    uint256 maxCumulativeNativeValue;
+    uint256 cumulativeNativeSpent;
     uint256 maxTokenAmountPerCall;
     uint256 maxCumulativeTokenAmount;
     uint256 cumulativeTokenSpent;
@@ -285,13 +288,15 @@ struct SessionKey {
 }
 ```
 
+`SessionKeyConfig` includes `maxCumulativeNativeValue` with the same semantics as the stored `SessionKey` fields above.
+
 #### Key Functions
-- `setSessionKey(address key, SessionKeyConfig calldata config)` (`onlySelf`): validates non-zero `key`/`target`, `key != address(this)`, `validAfter < validUntil`, `validUntil > block.timestamp`; stamps `epoch = storage.sessionEpoch`, `cumulativeTokenSpent = 0`.
+- `setSessionKey(address key, SessionKeyConfig calldata config)` (`onlySelf`): validates non-zero `key`/`target`, `key != address(this)`, `validAfter < validUntil`, `validUntil > block.timestamp`, and `config.maxCumulativeNativeValue >= config.maxNativeValuePerCall` (else `InvalidNativeCap`); stamps `epoch = storage.sessionEpoch`, `cumulativeTokenSpent = 0`, `cumulativeNativeSpent = 0`. Re-configuring the key or `incrementSessionEpoch()` resets or invalidates cumulative native accounting.
 - `revokeSessionKey(address key)` (`onlySelf`)
 - `incrementSessionEpoch()` (`onlySelf`): one-tx emergency revocation of **all** active session keys.
 - `execute(address target, uint256 value, bytes calldata data)` & `executeBatch(Call[] calldata calls)`:
   - If `msg.sender == address(this)`, executes directly.
-  - Otherwise validates `key.active`, `key.epoch == sessionEpoch`, `validAfter <= block.timestamp <= validUntil`, `target == key.target`, `selector == key.selector`, `value <= key.maxNativeValuePerCall`.
+  - Otherwise validates `key.active`, `key.epoch == sessionEpoch`, `validAfter <= block.timestamp <= validUntil`, `target == key.target`, `selector == key.selector`, `value <= key.maxNativeValuePerCall`, then `key.cumulativeNativeSpent + value <= key.maxCumulativeNativeValue` (cumulative native check after per-call cap; applies to every session call; increments before external call and rolls back on revert). Owner self-calls (`msg.sender == address(this)`) are not subject to session caps.
   - Requires non-zero `key.registry` (gap 11): `IAegoraRegistry(key.registry).getAgent(key.agentId).status == Active` AND `isPolicyActive(key.agentId)`; rejects `target == address(this)`; cannot configure `transferFrom` as a session selector; token sessions require non-zero `allowedRecipient`.
   - If `selector == IERC20.transfer.selector` (`0xa9059cbb`) or `IERC20.approve.selector` (`0x095ea7b3`): requires `data.length >= 68`, decodes `(address to, uint256 amount)`:
     - If `key.allowedRecipient != address(0)`: requires `to == key.allowedRecipient`.

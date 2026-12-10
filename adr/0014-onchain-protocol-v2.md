@@ -29,10 +29,12 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
    10. **`enforceVaultOnly` funding.** When `enforceVaultOnly` is true, `approve(spendVault, x)` stays allowed up to `hardLimitBaseUnits` (uncounted); other direct transfers and non-vault approvals revert `VaultOnlyEnforced`.
    11. **Executor registry.** `Aegora7702Executor` requires non-zero Registry and enforces agent/policy on every session call; rejects `target == address(this)`; no `transferFrom` session selector; token sessions require non-zero recipient.
 
-**Open items (require decisions before mainnet-like use):**
+**Resolved open items (fixed in code on `feat/protocol-v2`):**
 
-- **A:** No cumulative native-value cap across session-key calls.
-- **B:** De-listed hooks cannot `refundFromHook` for open escrows.
+- **A (RESOLVED in code, `6f48ced`):** No cumulative native-value cap across session-key calls.
+- **B (RESOLVED in code, `cf84e84`):** De-listed hooks cannot `refundFromHook` for open escrows.
+
+**Open items (require decisions before mainnet-like use):** Items **C**–**I** below (unchanged). **A** and **B** are resolved in code; see Post-review decisions.
 
 **Known limitations:**
 
@@ -46,6 +48,24 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 - Negative: V1 Hardhat tests must be re-expressed in Solidity; the backend keeps vendored V1 ABIs until Sub-Project 2.
 - Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes.
 
+## Post-review decisions
+
+A whole-branch review at commit `6650ca9` on `feat/protocol-v2` was classified **MERGE-READY** with 0 must-fix items; open items **A** and **B** were **ACCEPTABLE-WITH-DOCUMENTATION** for testnet. The protocol owner then chose to fix **A** and **B** in code. A delta review at `884260e` found no new must-fix items.
+
+### A (native session cap) — `6f48ced`
+
+`SessionKeyConfig` and `SessionKey` gain `maxCumulativeNativeValue` and `cumulativeNativeSpent`. The cumulative value check runs after the per-call check, counts for every session call, and rolls back on revert. `setSessionKey` rejects `maxCumulativeNativeValue < maxNativeValuePerCall` with `InvalidNativeCap`. Re-configuring the key or incrementing the epoch resets or invalidates it. Owner self-calls are not capped by session limits (owner = the EOA itself).
+
+### B (refund trust) — `cf84e84`
+
+The vault records `_hookSettled[hook] = true` only after `onSettled` succeeds inside `executePayment`. `refundFromHook` accepts calls from an allowlisted hook OR a hook that has ever settled through the vault. A never-settled hook that is not allowlisted still gets `CallerNotHook`. Refunds no longer check the asset allowlist, the same as `withdraw`. A de-listed asset can therefore still grow custody through refunds, but payouts still require `consume` → `_checkLive` → `isAssetAllowed`, so no payout path opens. New payments through a de-listed hook are still rejected (`HookNotAllowed`).
+
+### Residual trade-off (B)
+
+A compromised hook that was de-listed can still credit balances, up to what it actually transfers into the vault. De-listing no longer cuts the refund path. The emergency stop for new settlements is pausing the escrow hook and de-listing it so `executePayment` rejects it. Pausing does not block refunds (gap 8).
+
+Open items **C**, **D**, **E**, **F**, **G**, **H**, **I**, and the no-audit statement are unchanged. **E** is still the sticky invariant handler. **G** is still line endings. This branch was **not** audited.
+
 ## Alternatives considered
 
 - **Hardhat 3 only:** Solidity tests exist, but the fuzz and invariant tooling is less mature than Foundry's.
@@ -54,7 +74,9 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 
 ## Verification
 
-Recorded **2026-12-10** on `aegora-contracts` branch `feat/protocol-v2`. Verification commands were run against contract sources at `0f0f2b61ca2cfa15284b7be39c7eab6ebc0e1f72`; contracts documentation commit: `a2442e0505022d5c0f4af09719a92dd6b9100ab5`. Contracts are unaudited; open items **A** and **B** above remain unresolved. No Base Sepolia broadcast was performed.
+Recorded **2026-12-10** on `aegora-contracts` branch `feat/protocol-v2`. Verification commands were run against contract sources at **`884260e`** (`chore(v2): regenerate ABI export and gas snapshot after Tasks 22-25`). Open items **A** and **B** are resolved in code (`6f48ced`, `cf84e84`). Contracts are unaudited. No Base Sepolia broadcast was performed.
+
+Observed at `884260e`: `forge build` exit **0**; `forge fmt --check` exit **0**; `FOUNDRY_PROFILE=ci forge test`: **186 passed**, 0 failed; `forge snapshot --check` exit **0**; `node scripts/export-abis.mjs` then `git diff --exit-code artifacts-export/v2` exit **0**; Slither **0.11.0** `slither . --config-file slither.config.json --fail-medium` exit **0** (47 contracts, 95 detectors, **18** results; `reentrancy-benign` on `_hookSettled` suppressed per `slither-triage.md`); `forge build --sizes`: every contract under EIP-170; largest **AegoraPaymentManager** at **9,669** bytes.
 
 ### `forge --version`
 
@@ -68,7 +90,7 @@ Build Profile: build
 ### `FOUNDRY_PROFILE=ci forge test` (final summary line)
 
 ```text
-Ran 14 test suites in 19.89s (24.00s CPU time): 172 tests passed, 0 failed, 0 skipped (172 total tests)
+186 passed, 0 failed
 ```
 
 ### Slither (`slither . --config-file slither.config.json --fail-medium`)
@@ -83,7 +105,7 @@ INFO:Slither:. analyzed (47 contracts with 95 detectors), 18 result(s) found
 
 ```text
 Algorithm : SHA256
-Hash      : D5CA005917B7D1A2FCE8E7E87E0386134E4C1B5333A6F523A2D1C4B6655C7486
+Hash      : 24D8565D3FA30E3E17587FA0A3B965EDBB6E390D018C4EEDCC613EE589361D50
 Path      : .gas-snapshot
 ```
 
@@ -91,7 +113,7 @@ Path      : .gas-snapshot
 
 ```text
 Algorithm : SHA256
-Hash      : 469B49175FACA5FF32245FDF638253676093BD9C85CEDEDF4B93E3411355E7F5
+Hash      : 33224D365EE0654F6B47B008666636D7645E6919C56FF0C1D964C34E856BA255
 Path      : artifacts-export/v2/manifest.json
 ```
 
