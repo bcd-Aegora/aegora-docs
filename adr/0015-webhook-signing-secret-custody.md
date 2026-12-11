@@ -70,4 +70,5 @@ Trade-offs:
 
 - Unit tests: a fan-out and a test delivery verify against the secret returned at creation. Tampered bodies, wrong secrets, and timestamps outside the window are rejected. A ciphertext copied across workspaces does not open. A wrong key or tampered ciphertext does not open. A key that is not 32 bytes is rejected without echoing it.
 - Migration: all migrations apply to a scratch database with no schema drift. A legacy row ends up inactive, with `secret_hash` removed.
-- Still open: key rotation procedure, SSRF controls on endpoint URLs, and delivery retries and logs.
+- Endpoint URLs are guarded against SSRF: https only in production, private and loopback targets refused, every DNS answer checked at connect time, and redirects not followed.
+- Still open: key rotation procedure, and delivery retries and logs.
