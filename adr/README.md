@@ -42,5 +42,6 @@ Do not create ADRs for trivial library changes.
 | [0013](0013-workspace-invite-email-via-ses.md) | Workspace invite email via Mailgun behind a port, off by default (Proposed) |
 | [0014](0014-onchain-protocol-v2.md) | On-chain protocol V2: pure Foundry + Slither, modular multi-asset contracts (Proposed) |
 | [0015](0015-webhook-signing-secret-custody.md) | Webhook signing secrets encrypted at rest, not hashed (Proposed) |
+| [0016](0016-api-key-scopes.md) | API keys are scoped principals, not their creator; default-deny routes (Proposed) |
 
 Team-wide string vocabulary: [`architecture/NAMING.md`](../architecture/NAMING.md).
