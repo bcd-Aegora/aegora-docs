@@ -40,5 +40,7 @@ Do not create ADRs for trivial library changes.
 | [0011](0011-sync-lifecycle-to-registry.md) | Sync lifecycle changes to `AegoraRegistry` (Accepted — phased) |
 | [0012](0012-authentication-model.md) | Portable OIDC console BFF, signed demo bridge, no shared human bearer (Proposed) |
 | [0013](0013-workspace-invite-email-via-ses.md) | Workspace invite email via Mailgun behind a port, off by default (Proposed) |
+| [0014](0014-onchain-protocol-v2.md) | On-chain protocol V2: pure Foundry + Slither, modular multi-asset contracts (Proposed) |
+| [0015](0015-webhook-signing-secret-custody.md) | Webhook signing secrets encrypted at rest, not hashed (Proposed) |
 
 Team-wide string vocabulary: [`architecture/NAMING.md`](../architecture/NAMING.md).
