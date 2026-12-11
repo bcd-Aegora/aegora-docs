@@ -37,7 +37,7 @@ Proposed, for the team to accept or change:
 
 1. **Reuse the ADR-0011 pipeline with a V2 applier.** Same `chain_sync_jobs` outbox, same worker, same per-entity ordering and supersession. A V2 applier writes through `RegistryV2Adapter`. PostgreSQL stays authoritative and no API request waits for the chain.
 
-2. **Selection follows the payment mode.** `PAYMENT_MANAGER_MODE=rpc-v2` selects the V2 applier. Payments on V2 cannot settle without Registry records, so the two are not configured separately. `CHAIN_ADAPTER=ethers` keeps the V1 applier. Otherwise jobs stay `SKIPPED`, as today.
+2. **Selection follows the payment mode** (confirmed 2026-12-11). `PAYMENT_MANAGER_MODE=rpc-v2` selects the V2 applier. Payments on V2 cannot settle without Registry records, so the two are not configured separately. `CHAIN_ADAPTER=ethers` keeps the V1 applier. Otherwise jobs stay `SKIPPED`, as today.
 
 3. **Mapping:**
 
@@ -69,7 +69,7 @@ Proposed, for the team to accept or change:
    - the `PUBLISH_POLICY` job for the decision's exact policy version has `SUCCEEDED`;
    - the provider's registration and latest status or `payTo` change have `SUCCEEDED`.
 
-   Otherwise the API refuses before any chain write:
+   Otherwise the API refuses before any chain write. The status is `409`, confirmed 2026-12-11: the request conflicts with state that has not caught up yet, and retrying the same request later is correct.
    - `409 CHAIN_SYNC_PENDING` when a job is pending or processing ("on-chain setup for this agent is still in progress; retry shortly");
    - `409 CHAIN_SYNC_FAILED` when one has failed.
 
