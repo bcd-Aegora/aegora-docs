@@ -28,7 +28,7 @@ Production has `PAYMENT_MANAGER_MODE=rpc-v2` set, so every settlement fails unti
 - Error-level logs; an alert log for a failed pause or revoke.
 - Sweeper: re-enqueue `PENDING` jobs older than five minutes.
 - `GET /v1/chain-sync/jobs` and `POST /v1/chain-sync/jobs/:id/retry`.
-  - **Open point for review:** no current permission belongs to exactly OWNER and ADMIN. The proposal is a new `chain-sync:manage` permission for OWNER and ADMIN in `workspace-permissions.ts`.
+  - Guarded by a new `chain-sync:manage` permission for OWNER and ADMIN only, in `workspace-permissions.ts` (decision 2026-12-11).
 
 ### B4. Backfill
 - `npm run chain:v2-backfill`: enqueue registration, current status and active policy for every agent and service. Safe to rerun.
