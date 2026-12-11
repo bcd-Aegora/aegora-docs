@@ -41,5 +41,6 @@ Do not create ADRs for trivial library changes.
 | [0012](0012-authentication-model.md) | Portable OIDC console BFF, signed demo bridge, no shared human bearer (Proposed) |
 | [0013](0013-workspace-invite-email-via-ses.md) | Workspace invite email via Mailgun behind a port, off by default (Proposed) |
 | [0017](0017-sync-lifecycle-to-registry-v2.md) | Sync agent, provider and policy changes to the Protocol V2 Registry (Proposed) |
+| [0018](0018-wallet-signed-approvals.md) | Approvers sign REVIEW payments with their own wallet (Proposed) |
 
 Team-wide string vocabulary: [`architecture/NAMING.md`](../architecture/NAMING.md).
