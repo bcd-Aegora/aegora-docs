@@ -53,6 +53,7 @@ Proposed, for the team to accept or change:
    - `GET /v1/approvals/:id/signing-payload` returns the EIP-712 `domain`, `types`, `primaryType` and `message` for a PENDING approval.
    - The domain is `AegoraPaymentManager`, version `2`, the configured `CHAIN_ID`, and the PaymentManager address from the manifest.
    - The message is built by the same code that `authorize` uses (`toPaymentManagerV2Input` and `paymentApprovalMessageFor`, added with `chain:v2-proof`). A signature therefore covers exactly what will be sent.
+   - In `rpc-v2` mode a caller with no linked approval wallet gets `400 APPROVAL_WALLET_NOT_LINKED` instead of a payload. The expiry below is not set, and no wallet prompt opens for a signature that cannot count.
 
 4. **The expiry is fixed when the payload is issued.**
    - Issuing the payload sets `approval_requests.authorization_expires_at` to issue time plus 60 minutes (the existing `APPROVAL_SETTLEMENT_TTL_MS`; window confirmed 2026-12-11), in whole seconds.
@@ -62,6 +63,7 @@ Proposed, for the team to accept or change:
 
 5. **Approve takes the signature in `rpc-v2` mode.**
    - `POST /v1/approvals/:id/approve` accepts an optional `signature`. In `rpc-v2` mode it is required. The backend refuses before recording the approval when:
+     - the caller has no linked approval wallet (for example, unlinked after the payload was issued): `400 APPROVAL_WALLET_NOT_LINKED`;
      - the signature is missing or does not recover to the caller's linked wallet: `400 APPROVAL_SIGNATURE_INVALID`;
      - that wallet is not yet an active approver on chain (registry read): `409 APPROVER_NOT_REGISTERED`, with "link your wallet and retry shortly" when its sync is pending.
    - In other modes the field is ignored and behaviour is unchanged.
