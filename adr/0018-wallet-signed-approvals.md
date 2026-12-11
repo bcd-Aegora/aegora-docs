@@ -41,11 +41,13 @@ Proposed, for the team to accept or change:
 
 2. **On-chain approvers follow the workspace's roles.**
    - A member whose role has `approvals:decide` (OWNER, ADMIN) **and** who has a linked wallet is a registered approver for that workspace.
+   - REVIEWER stays read-only for approvals and is never registered on chain (confirmed 2026-12-11). The role matrix in `workspace-permissions.ts` is unchanged.
    - This uses the ADR-0017 pipeline with two new operations:
      - `SET_WORKSPACE_APPROVER`: activate or deactivate one address in one workspace;
      - `SET_APPROVAL_THRESHOLD`: written once per workspace, before its first approver is activated.
    - Triggers: a wallet is linked, replaced or unlinked; a member's role gains or loses `approvals:decide`; a member is removed.
-   - The threshold is **1**, matching today's single-decision approvals. Requiring m of n approvals is a later product decision.
+   - The threshold is **1**, matching today's single-decision approvals (confirmed 2026-12-11). Requiring m of n approvals is a later product decision.
+   - The constant that sets the threshold must carry a code comment saying so and pointing to this ADR. Agents and reviewers then see that 1 is deliberate and that changing it is a product decision, not a refactor.
 
 3. **The server builds what is signed; the console never composes it.**
    - `GET /v1/approvals/:id/signing-payload` returns the EIP-712 `domain`, `types`, `primaryType` and `message` for a PENDING approval.
@@ -53,7 +55,7 @@ Proposed, for the team to accept or change:
    - The message is built by the same code that `authorize` uses (`toPaymentManagerV2Input` and `paymentApprovalMessageFor`, added with `chain:v2-proof`). A signature therefore covers exactly what will be sent.
 
 4. **The expiry is fixed when the payload is issued.**
-   - Issuing the payload sets `approval_requests.authorization_expires_at` to issue time plus 60 minutes (the existing `APPROVAL_SETTLEMENT_TTL_MS`), in whole seconds.
+   - Issuing the payload sets `approval_requests.authorization_expires_at` to issue time plus 60 minutes (the existing `APPROVAL_SETTLEMENT_TTL_MS`; window confirmed 2026-12-11), in whole seconds.
    - Asking again while the approval is still PENDING replaces it.
    - Approve verifies the signature against the stored payload.
    - For REVIEW payments, settlement uses this stored expiry instead of `now + 15 minutes`, and refuses once it has passed (`DECISION_STALE`, as today). ALLOW payments are unchanged.
