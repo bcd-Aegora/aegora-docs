@@ -45,5 +45,6 @@ Do not create ADRs for trivial library changes.
 | [0016](0016-api-key-scopes.md) | API keys are scoped principals, not their creator; default-deny routes (Proposed) |
 | [0017](0017-sync-lifecycle-to-registry-v2.md) | Sync agent, provider and policy changes to the Protocol V2 Registry (Proposed) |
 | [0018](0018-wallet-signed-approvals.md) | Approvers sign REVIEW payments with their own wallet (Proposed) |
+| [0019](0019-x402-url-services-backend-gated.md) | Gate x402 URL service payments in the backend on testnet (Proposed) |
 
 Team-wide string vocabulary: [`architecture/NAMING.md`](../architecture/NAMING.md).
