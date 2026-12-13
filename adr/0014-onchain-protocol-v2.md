@@ -1,6 +1,6 @@
 # ADR-0014: On-Chain Protocol V2 — Pure Foundry + Slither and Modular Multi-Asset Contracts
 
-- Status: Proposed (becomes Accepted when `feat/protocol-v2` is merged)
+- Status: Accepted (2026-12-14). `feat/protocol-v2` is merged. Acceptance records the design decision; it is not a security audit.
 - Date: 2026-12-09
 - Related: [ADR-0002](0002-hybrid-onchain-offchain.md), [ADR-0010](0010-controlled-signer-payment-enforcement.md), [ADR-0011](0011-sync-lifecycle-to-registry.md)
 - Spec: `specs/2026-12-09-onchain-protocol-v2-design.md`
@@ -129,6 +129,14 @@ Tagged 2026-12-13 and pushed to origin. Changes to `src/` since rc3:
 - **Session key selectors (`ca1fff7`):** see above.
 
 Observed at `d51e46f`: `forge fmt --check`, `forge build --sizes`, `FOUNDRY_PROFILE=ci forge test` (**217 passed**), `forge snapshot --check`, ABI freshness and Slither 0.11.0 (`--fail-medium`) all exit **0**. Fresh Anvil deploy and `VerifyDeployment` exit **0**; backend `test:integration:v2` **23/23**. The delta had an AI-assisted read-through, not an independent review. Contracts remain unaudited.
+
+### Base Sepolia proof run (2026-12-14)
+
+The project owner ran `npm run chain:v2-proof` (`aegora-backend`, `cindy-dev` at `origin/main`) against `deployments/baseSepolia-84532.json`, with separate registrar, fund manager, authorizer, executor and approver wallets. An unsigned REVIEW payment was refused (`ApprovalsRequired`). After one approver signature it was authorized and 0.10 test USDC (100000 base units) was paid from the vault.
+
+Settlement: [`0x4b751024…`](https://sepolia.basescan.org/tx/0x4b7510241c47373520d7bc1f390dbe82d542602c079bacc0ffd629b093f636c4), block 71388860, status success.
+
+Not covered: the web app and API, the escrow hook, session keys (`Aegora7702Executor`) and the policy module. The vault and escrow on Base Sepolia are from `3b387e3`, not the `rc4` tag.
 
 ## Alternatives considered
 
