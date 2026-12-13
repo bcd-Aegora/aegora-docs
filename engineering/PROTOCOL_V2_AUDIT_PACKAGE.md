@@ -72,7 +72,7 @@ Deployment reverts if any two of the six operational addresses overlap (`RoleCol
 
 - **Payment:** agent deposits into the vault, the payment approval is verified (EIP-712, ascending signers, threshold) and stored as `Authorized`, the vault calls `executePayment`, which calls `consume` (re-checks live Registry state) and then transfers or routes to a hook. Above `autonomousLimitBaseUnits`, a valid approval set is required. Above `hardLimitBaseUnits`, the payment is rejected.
 - **Escrow:** the hook takes funds via `onSettled`. The provider submits, the evaluator releases, or a dispute is resolved. Refunds return funds through `refundFromHook` (see residual B).
-- **Session key (EOA):** the key calls `execute` on one target and one selector, under per-call and cumulative caps and live Registry checks. The owner can wipe all keys by incrementing the epoch.
+- **Session key (EOA):** the key calls `execute` on one target, limited to ERC-20 `transfer`/`approve` or a native value-only call (empty calldata), under per-call and cumulative caps and live Registry checks. The owner can wipe all keys by incrementing the epoch.
 - **Smart account:** the policy module runs `preCheck` and `postCheck` around each execution, enforcing target allowlists, asset and amount limits, and daily caps.
 
 ## 6. Threat model

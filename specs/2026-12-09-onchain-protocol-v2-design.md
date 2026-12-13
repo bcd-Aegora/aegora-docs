@@ -275,8 +275,8 @@ struct SessionKey {
     bytes32 agentId;
     address registry;           // required (gap 11): agent Active + policy checks on every session call
     address target;
-    bytes4 selector;
-    address allowedRecipient;   // optional for ERC-20 transfer/approve: address(0) = unrestricted target recipient
+    bytes4 selector;            // transfer, approve, or bytes4(0) for a native value-only call
+    address allowedRecipient;   // required (non-zero) for ERC-20 transfer/approve
     uint256 maxNativeValuePerCall;
     uint256 maxCumulativeNativeValue;
     uint256 cumulativeNativeSpent;
@@ -291,15 +291,15 @@ struct SessionKey {
 `SessionKeyConfig` includes `maxCumulativeNativeValue` with the same semantics as the stored `SessionKey` fields above.
 
 #### Key Functions
-- `setSessionKey(address key, SessionKeyConfig calldata config)` (`onlySelf`): validates non-zero `key`/`target`, `key != address(this)`, `validAfter < validUntil`, `validUntil > block.timestamp`, and `config.maxCumulativeNativeValue >= config.maxNativeValuePerCall` (else `InvalidNativeCap`); stamps `epoch = storage.sessionEpoch`, `cumulativeTokenSpent = 0`, `cumulativeNativeSpent = 0`. Re-configuring the key or `incrementSessionEpoch()` resets or invalidates cumulative native accounting.
+- `setSessionKey(address key, SessionKeyConfig calldata config)` (`onlySelf`): validates non-zero `key`/`target`, `key != address(this)`, `target != address(this)`, `selector` is `IERC20.transfer`, `IERC20.approve` or `bytes4(0)` (else `SelectorNotAllowed`), non-zero `allowedRecipient` for the two token selectors, `validAfter < validUntil`, `validUntil > block.timestamp`, and `config.maxCumulativeNativeValue >= config.maxNativeValuePerCall` (else `InvalidNativeCap`); stamps `epoch = storage.sessionEpoch`, `cumulativeTokenSpent = 0`, `cumulativeNativeSpent = 0`. Re-configuring the key or `incrementSessionEpoch()` resets or invalidates cumulative native accounting.
 - `revokeSessionKey(address key)` (`onlySelf`)
 - `incrementSessionEpoch()` (`onlySelf`): one-tx emergency revocation of **all** active session keys.
 - `execute(address target, uint256 value, bytes calldata data)` & `executeBatch(Call[] calldata calls)`:
-  - If `msg.sender == address(this)`, executes directly.
-  - Otherwise validates `key.active`, `key.epoch == sessionEpoch`, `validAfter <= block.timestamp <= validUntil`, `target == key.target`, `selector == key.selector`, `value <= key.maxNativeValuePerCall`, then `key.cumulativeNativeSpent + value <= key.maxCumulativeNativeValue` (cumulative native check after per-call cap; applies to every session call; increments before external call and rolls back on revert). Owner self-calls (`msg.sender == address(this)`) are not subject to session caps.
-  - Requires non-zero `key.registry` (gap 11): `IAegoraRegistry(key.registry).getAgent(key.agentId).status == Active` AND `isPolicyActive(key.agentId)`; rejects `target == address(this)`; cannot configure `transferFrom` as a session selector; token sessions require non-zero `allowedRecipient`.
+  - If `msg.sender == address(this)`, executes directly. `executeBatch` is owner-only; session keys use `execute`.
+  - Otherwise validates `key.active`, `key.epoch == sessionEpoch`, `validAfter <= block.timestamp <= validUntil`, `target == key.target`, `selector == key.selector` (empty calldata counts as `bytes4(0)`; 1 to 3 bytes of calldata revert), `value <= key.maxNativeValuePerCall`, then `key.cumulativeNativeSpent + value <= key.maxCumulativeNativeValue` (cumulative native check after per-call cap; applies to every session call; increments before external call and rolls back on revert). Owner self-calls (`msg.sender == address(this)`) are not subject to session caps.
+  - Requires non-zero `key.registry` (gap 11): `IAegoraRegistry(key.registry).getAgent(key.agentId).status == Active` AND `isPolicyActive(key.agentId)`. No other calldata is allowed, so `transferFrom` and arbitrary contract functions cannot be delegated to a session key.
   - If `selector == IERC20.transfer.selector` (`0xa9059cbb`) or `IERC20.approve.selector` (`0x095ea7b3`): requires `data.length >= 68`, decodes `(address to, uint256 amount)`:
-    - If `key.allowedRecipient != address(0)`: requires `to == key.allowedRecipient`.
+    - Requires `to == key.allowedRecipient`.
     - Requires `amount <= key.maxTokenAmountPerCall` and `key.cumulativeTokenSpent + amount <= key.maxCumulativeTokenAmount`.
     - Increments `key.cumulativeTokenSpent += amount` before the external call.
 
