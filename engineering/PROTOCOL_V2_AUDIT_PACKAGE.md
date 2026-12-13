@@ -9,7 +9,7 @@
 | Repository | `aegora-contracts` |
 | Branch | `main` |
 | Tag | `v2.0.0-rc4` (annotated, on origin) |
-| Commit | `d51e46f`. Changes `src/` and the ABI export since rc3: `a69cfb2` (accounted TVL cap, escrow dispute timeout, timelock verifier) and `ca1fff7` (session key selectors). |
+| Commit | `852ef00`. Changes `src/` and the ABI export since rc3: `a69cfb2` (accounted TVL cap, escrow dispute timeout, timelock verifier) and `ca1fff7` (session key selectors). |
 | Source tree | `src/`, `script/`, `foundry.toml`, `remappings.txt` and `.gitattributes` as of `v2.0.0-rc4`. This supersedes rc3 (`2a8ca1f`). |
 | Compiler | solc `0.8.28`, optimizer on, 200 runs, `via_ir = true` (`foundry.toml`) |
 | Toolchain | Foundry `forge 1.10.1` (commit `7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378`) |
@@ -124,7 +124,7 @@ Deployment reverts if any two of the six operational addresses overlap (`RoleCol
 
 ## 9. Evidence
 
-| Check | Result on `d51e46f` (tag `v2.0.0-rc4`) |
+| Check | Result on `852ef00` (tag `v2.0.0-rc4`) |
 | --- | --- |
 | `forge fmt --check` | exit 0 |
 | `forge build --sizes` | exit 0; every contract under EIP-170; largest `AegoraPaymentManager` 10,676 bytes runtime |
