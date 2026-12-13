@@ -48,13 +48,13 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
 - **F (decided 2026-12-10: stays untracked):** `foundry.lock` is untracked because its keys are Windows paths. CI does not read it: submodule gitlinks pin the dependency SHAs. Revisit if reproducible lockfiles are needed on Linux.
 - **I:** `deployments/anvil-31337.json` and `.superpowers/` are gitignored by design. Manifests for public networks are committed only after the runbook passes.
 - **R (residual, backend-enforced):** `requiresApproval` is set by the backend from its stored decision. The chain forces approvals only by amount (`amount > autonomousLimitBaseUnits`). A compromised authorizer or backend can therefore authorize a payment that policy marked REVIEW as autonomous, as long as the amount is under the autonomous limit. Mitigation: the authorizer cannot edit limits or approver sets. An on-chain approval-required flag is the follow-up, as agreed when the backend integration was planned.
-- **S (residual):** The per-asset deposit cap compares the vault's raw token balance, so a direct token transfer to the vault counts toward the cap and can block deposits until the timelocked admin raises it. Donated tokens cannot be withdrawn because there is no sweep, and the cost falls on the donor. Accepted for testnet on 2026-12-10. It must be fixed before any mainnet use; the fix is accounted-TVL tracking. Found by the rc2 security review.
+- **S (resolved in `a69cfb2`):** The per-asset deposit cap compared the vault's raw token balance, so a direct transfer could block deposits. It now compares the accounted total.
 
 ## Consequences
 
 - Positive: audit-standard tooling (fuzz, stateful invariants, gas snapshots, static analysis); deterministic addresses; explicit role separation checked by a verification script.
 - Negative: V1 Hardhat tests must be re-expressed in Solidity; the backend keeps vendored V1 ABIs until Sub-Project 2.
-- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes. The audit scope, threat model and evidence set are in `engineering/PROTOCOL_V2_AUDIT_PACKAGE.md`, pinned to the release candidate tag `v2.0.0-rc3` (contracts commit `2a8ca1f`).
+- Not claimed: an external security audit has not happened. The protocol is not production-ready until one completes. The audit scope, threat model and evidence set are in `engineering/PROTOCOL_V2_AUDIT_PACKAGE.md`, pinned to the release candidate tag `v2.0.0-rc4` (contracts commit `d51e46f`).
 
 ## Post-review decisions
 
@@ -118,7 +118,17 @@ Evidence for rc3 is in Verification below. `src/` and `artifacts-export/v2` are 
 
 A session key may be configured only for ERC-20 `transfer`, ERC-20 `approve`, or a native value-only call (`selector == bytes4(0)` with empty calldata). Any other selector reverts with `SelectorNotAllowed`, both in `setSessionKey` and in `execute`. Before this change only `transferFrom` was rejected, so a key could be given an arbitrary function whose arguments no token cap applied to.
 
-This commit is **not** in `v2.0.0-rc3`, the tag the audit package is pinned to. The first Base Sepolia executor (`0x2CBA4CCE8501300F58275E1F8f0aD5f82230a068`) was deployed from `3b387e3`, which also predates it, and still enforces the old rule; do not delegate to it. On 2026-12-13 the fixed executor was deployed from contracts commit `49c1436` at `0xe6231C756a0E613A4aD3822B0392986d1f7ab1F5` (transaction `0xab4966cda73b3512b336cf33b20ff9c5ae4c3159ba88fd21804f14d1ad1bbfd8`, `forge create`, so the address is not a CREATE2 one). An account delegated to the old contract must delegate to the new one and then call `incrementSessionEpoch()`, because session key storage carries over. A new release candidate is still open.
+This commit is not in `v2.0.0-rc3`; it is in `v2.0.0-rc4`. The first Base Sepolia executor (`0x2CBA4CCE8501300F58275E1F8f0aD5f82230a068`) was deployed from `3b387e3`, which also predates it, and still enforces the old rule; do not delegate to it. On 2026-12-13 the fixed executor was deployed from contracts commit `49c1436` at `0xe6231C756a0E613A4aD3822B0392986d1f7ab1F5` (transaction `0xab4966cda73b3512b336cf33b20ff9c5ae4c3159ba88fd21804f14d1ad1bbfd8`, `forge create`, so the address is not a CREATE2 one). An account delegated to the old contract must delegate to the new one and then call `incrementSessionEpoch()`, because session key storage carries over.
+
+### rc4 (`d51e46f`, tag `v2.0.0-rc4`)
+
+Tagged 2026-12-13 and pushed to origin. Changes to `src/` since rc3:
+
+- **Accounted TVL cap (`a69cfb2`):** `AegoraSpendVault` tracks `totalAccountedOf(asset)` and caps that instead of the raw balance. Zero-received deposits revert. Resolves residual S.
+- **Dispute timeout (`a69cfb2`):** `AegoraEscrowHook` records `disputedAt`; 14 days later anyone can refund a `Disputed` escrow. Trade-off: the payer wins by default if the resolver does not act. `getEscrow` returns the extra field.
+- **Session key selectors (`ca1fff7`):** see above.
+
+Observed at `d51e46f`: `forge fmt --check`, `forge build --sizes`, `FOUNDRY_PROFILE=ci forge test` (**217 passed**), `forge snapshot --check`, ABI freshness and Slither 0.11.0 (`--fail-medium`) all exit **0**. Fresh Anvil deploy and `VerifyDeployment` exit **0**; backend `test:integration:v2` **23/23**. The delta had an AI-assisted read-through, not an independent review. Contracts remain unaudited.
 
 ## Alternatives considered
 

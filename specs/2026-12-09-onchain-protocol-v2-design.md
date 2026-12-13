@@ -256,6 +256,7 @@ interface IAegoraSettlementHook {
   - `dispute(bytes32 paymentId, bytes32 reasonHash)`: callable by `record.evaluator`, `PAUSER_ROLE`, or active workspace approver while `Funded` or `Submitted`. Transitions to `Disputed` (freezes `release`).
   - `resolveDispute(bytes32 paymentId, bool releaseToProvider)`: callable by `DISPUTE_RESOLVER_ROLE` while `Disputed`. Either transfers to `payTo` (`Released`) or calls `vault.refundFromHook(agentId, asset, amount)` (`Refunded`).
   - `refundExpired(bytes32 paymentId)`: callable by anyone after `block.timestamp > record.deadline` while status is `Funded` (provider missed deadline). Approves `vault` for `amount` via `forceApprove` and calls `vault.refundFromHook(agentId, asset, amount)`, transitioning to `Refunded`.
+    - Added in rc4: also callable on a `Disputed` escrow 14 days (`DISPUTE_TIMEOUT`) after `disputedAt`, so an absent resolver cannot lock funds.
 
 ---
 
