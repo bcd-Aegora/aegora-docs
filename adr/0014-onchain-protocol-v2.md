@@ -27,7 +27,7 @@ V1 (`aegora-contracts`) is a single-asset Hardhat prototype with three contracts
    8. **Pause and revocation.** Making revoke and revocation transitions `whenNotPaused` would stop the kill switch during a pause. Revocation actions (`PaymentManager.revoke`, `Registry.setAgentStatus(..., Revoked)`, `Registry.setProviderStatus(..., Revoked)`, `Registry.revokePolicy`, `SpendVault.revokeAgent`) are never paused-gated; all other writes are paused-gated.
    9. **Deployment manifest.** The spec's `deploymentTransactions` cannot be filled from inside a Foundry script. The manifest records addresses, roles, allowlists and `deployedAt`; transaction hashes live in Foundry's `broadcast/` logs and the manifest points there.
    10. **`enforceVaultOnly` funding.** When `enforceVaultOnly` is true, `approve(spendVault, x)` stays allowed up to `hardLimitBaseUnits` (uncounted); other direct transfers and non-vault approvals revert `VaultOnlyEnforced`.
-   11. **Executor registry.** `Aegora7702Executor` requires non-zero Registry and enforces agent/policy on every session call; rejects `target == address(this)`; no `transferFrom` session selector; token sessions require non-zero recipient.
+   11. **Executor registry.** `Aegora7702Executor` requires non-zero Registry and enforces agent/policy on every session call; rejects `target == address(this)`; no `transferFrom` session selector; token sessions require non-zero recipient. Narrowed after rc3: see "Session key selectors" under Post-review decisions.
 
 **Resolved open items (fixed in code on `feat/protocol-v2`):**
 
@@ -113,6 +113,12 @@ A security review of `7e63ce7` and `f3815eb` (2026-12-10) found no critical or h
 Not yet verified by the verifier: the timelock's minimum delay and its proposer and executor holders. The manifest does not record them. This is a follow-up.
 
 Evidence for rc3 is in Verification below. `src/` and `artifacts-export/v2` are identical to rc2.
+
+### Session key selectors (after rc3) — `ca1fff7`
+
+A session key may be configured only for ERC-20 `transfer`, ERC-20 `approve`, or a native value-only call (`selector == bytes4(0)` with empty calldata). Any other selector reverts with `SelectorNotAllowed`, both in `setSessionKey` and in `execute`. Before this change only `transferFrom` was rejected, so a key could be given an arbitrary function whose arguments no token cap applied to.
+
+This commit is **not** in `v2.0.0-rc3`, the tag the audit package is pinned to. The Base Sepolia executor was deployed from `3b387e3`, which also predates it, so it still enforces the old rule until it is redeployed. The redeploy and a new release candidate are open.
 
 ## Alternatives considered
 
