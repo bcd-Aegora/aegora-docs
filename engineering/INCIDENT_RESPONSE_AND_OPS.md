@@ -59,7 +59,7 @@ Agents must never handle testnet/mainnet private keys or broadcast live transact
 2. **Set environment variables in your shell** (never commit to `.env`):
    - `BASE_SEPOLIA_RPC_URL`, `BASESCAN_API_KEY`, `DEPLOYER_PRIVATE_KEY`
    - 8 distinct non-zero role addresses: `ADMIN_ADDRESS`, `REGISTRAR_ADDRESS`, `AUTHORIZER_ADDRESS`, `EXECUTOR_ADDRESS`, `FUND_MANAGER_ADDRESS`, `PAUSER_ADDRESS`, `EVIDENCE_ANCHOR_ADDRESS`, `DISPUTE_RESOLVER_ADDRESS`.
-3. **Broadcast & verify** (from `aegora-contracts` on `main` `>= 3b387e3`):
+3. **Broadcast & verify** (from `aegora-contracts` on `main` `>= ca1fff7`; this is for a full deployment, to replace only the executor see `docs/BASE_SEPOLIA_DEPLOY.md` there):
    ```powershell
    forge script script/DeployProtocolV2.s.sol:DeployProtocolV2 `
      --rpc-url $env:BASE_SEPOLIA_RPC_URL `
