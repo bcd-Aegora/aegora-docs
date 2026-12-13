@@ -118,7 +118,7 @@ Evidence for rc3 is in Verification below. `src/` and `artifacts-export/v2` are 
 
 A session key may be configured only for ERC-20 `transfer`, ERC-20 `approve`, or a native value-only call (`selector == bytes4(0)` with empty calldata). Any other selector reverts with `SelectorNotAllowed`, both in `setSessionKey` and in `execute`. Before this change only `transferFrom` was rejected, so a key could be given an arbitrary function whose arguments no token cap applied to.
 
-This commit is **not** in `v2.0.0-rc3`, the tag the audit package is pinned to. The Base Sepolia executor was deployed from `3b387e3`, which also predates it, so it still enforces the old rule until it is redeployed. The redeploy and a new release candidate are open.
+This commit is **not** in `v2.0.0-rc3`, the tag the audit package is pinned to. The first Base Sepolia executor (`0x2CBA4CCE8501300F58275E1F8f0aD5f82230a068`) was deployed from `3b387e3`, which also predates it, and still enforces the old rule; do not delegate to it. On 2026-12-13 the fixed executor was deployed from contracts commit `49c1436` at `0xe6231C756a0E613A4aD3822B0392986d1f7ab1F5` (transaction `0xab4966cda73b3512b336cf33b20ff9c5ae4c3159ba88fd21804f14d1ad1bbfd8`, `forge create`, so the address is not a CREATE2 one). An account delegated to the old contract must delegate to the new one and then call `incrementSessionEpoch()`, because session key storage carries over. A new release candidate is still open.
 
 ## Alternatives considered
 
