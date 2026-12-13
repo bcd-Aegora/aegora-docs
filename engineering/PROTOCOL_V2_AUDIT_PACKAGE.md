@@ -135,7 +135,7 @@ Deployment reverts if any two of the six operational addresses overlap (`RoleCol
 | Slither 0.11.0 | exit 0; 51 contracts, 95 detectors, 18 results (Low or informational), triaged in `slither-triage.md` |
 | Deploy and verify | Anvil deploy on a fresh chain (31337) and `VerifyDeployment` both exit 0. Backend `protocol-v2.integration.spec.ts` 23/23 on that chain. |
 
-Known gaps in evidence: no external audit; no formal verification. The rc3 to rc4 changes had an AI-assisted read-through (2026-12-13), not an independent review. Base Sepolia runs the vault and escrow from `3b387e3` and a separately redeployed executor (see ADR-0014).
+Known gaps in evidence: no external audit; no formal verification. The rc3 to rc4 changes had an AI-assisted read-through (2026-12-13), not an independent review. Base Sepolia runs the vault and escrow from `3b387e3` and a separately redeployed executor (see ADR-0014). One approved payment was settled on Base Sepolia on 2026-12-14 (ADR-0014, proof run); escrow and session keys have not been exercised there.
 
 ## 10. Questions for auditors
 
