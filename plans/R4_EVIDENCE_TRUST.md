@@ -24,6 +24,7 @@
 - [x] Record basic service settlement metrics (success/fail counts) for reliability views
 - [x] Keep fail-closed: unknown provider → unverified
 - [x] `GET /v1/services` includes `settledCount` / `failedCount` / `lastOutcomeAt`
+- [x] Provider **evidence profile** at preflight: successes, failures, ownership bind (`payTo`), admin verification — snapshotted on `policy_decisions.trust_evidence` and returned on preflight / audit timeline (cindy-dev)
 
 ## M4 — Audit timeline API + FE
 
